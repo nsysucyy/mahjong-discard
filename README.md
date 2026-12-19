@@ -46,12 +46,12 @@ test/
 
 ## 本機執行
 ```sh
-cd public && python3 -m http.server 8000
+python3 serve.py --port 8000   # 或 cd public && python3 -m http.server 8000
 ```
 純靜態網站，也可以直接用 GitHub Pages 發布 `public/`。
 
 ## 部署（on4g.org）
-- NUC：`mahjong.service`（`python3 -m http.server`，systemd 低權限帳號執行）
+- NUC：`mahjong.service`（`python3 serve.py`，加上 no-cache 標頭；systemd 低權限帳號執行）
 - Zoraxy：`mahjong.on4g.org` → 內網主機 `:8005`
 - Cloudflare：`mahjong` CNAME → `on4g.org`（橘雲）
 
