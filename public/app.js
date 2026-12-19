@@ -1,8 +1,8 @@
-import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=5';
-import { analyze } from './analyze.js?v=5';
-import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=5';
-import * as game from './game.js?v=5';
-import { tileEl } from './tiles.js?v=5';
+import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=6';
+import { analyze } from './analyze.js?v=6';
+import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=6';
+import * as game from './game.js?v=6';
+import { tileEl } from './tiles.js?v=6';
 
 // ------------------------------------------------------------------ 狀態
 const state = {
@@ -11,13 +11,14 @@ const state = {
   meldDraft: [],     // 副露輸入中的未完成組
   seen: [],          // 已見牌
   target: 'hand',    // 調色盤點擊加到哪裡
-  mode: 'analyze',   // analyze | quiz
-  quiz: null,        // { answered, pick, result }
+  mode: 'game',      // game（對局）| setup（自訂牌局：輸入手牌、看分析）
 };
 const stats = JSON.parse(localStorage.getItem('mj_quiz_stats') || '{"n":0,"ok":0,"streak":0,"best":0}');
 // 規則與模擬設定（存在瀏覽器）
-const settings = Object.assign({ ...DEFAULT_RULES, turns: 'auto', sim: true, flowers: false, aiDefense: true, speed: 'normal' }, JSON.parse(localStorage.getItem('mj_settings') || '{}'));
+const settings = Object.assign({ ...DEFAULT_RULES, sim: true, flowers: false, aiDefense: true, speed: 'normal', hint: 'on' }, JSON.parse(localStorage.getItem('mj_settings') || '{}'));
 // 莊家固定是東家：門風選東就是莊
+// 提示：on＝打之前就顯示；after＝打完才告訴你打得好不好；off＝不顯示
+const hintOn = () => state.mode === 'setup' || settings.hint === 'on';
 const rules = () => ({ roundWind: +settings.roundWind, seatWind: +settings.seatWind, dealer: +settings.seatWind === 0, base: +settings.base });
 
 const $ = (s) => document.querySelector(s);
@@ -40,7 +41,7 @@ const baseSize = () => 16 - 3 * state.melds.length;
 // ------------------------------------------------------------------ Worker（不支援時退回主執行緒）
 let worker = null, reqSeq = 0;
 try {
-  worker = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => onResult(e.data);
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
@@ -56,6 +57,8 @@ function seenCounts() {
 function compute() {
   const n = state.hand.length, b = baseSize();
   stopSim();
+  applyHintVisibility();
+  if (state.mode === 'game' && settings.hint === 'off') { lastResult = null; return; }
   const req = {
     reqId: ++reqSeq,
     counts: toCounts(state.hand),
@@ -81,9 +84,16 @@ function onResult({ reqId, mode, result, ms }) {
   lastResult = { mode, result };
   $('#status').textContent = `${ms < 1 ? '<1' : Math.round(ms)} ms`;
   if (mode === 'discard') renderDiscards(result); else renderWait(result);
-  if (state.mode === 'quiz') renderQuiz();
   renderHand();
   maybeStartSim();
+}
+
+/** 依提示設定顯示／隱藏分析卡與模擬卡 */
+function applyHintVisibility() {
+  const show = hintOn();
+  $('.result-card').hidden = !show;
+  if (!show) $('#sim-card').hidden = true;
+  document.querySelectorAll('.hint-btn').forEach(b => b.classList.toggle('active', b.dataset.hint === settings.hint));
 }
 
 // ------------------------------------------------------------------ 渲染：手牌與輸入
@@ -101,15 +111,14 @@ function renderHand() {
     const top = lastResult.result.rows[0];
     for (const r of lastResult.result.rows) if (sameScore(r, top)) bestIds.add(r.discard);
   }
-  const showBest = state.mode === 'analyze' || state.mode === 'game' || state.quiz?.answered;
+  const showBest = hintOn();
   let markedDrawn = false;
   const items = [];
   order.forEach((id, i) => {
     const el = tileEl(id, { size: 'lg', tag: 'button' });
-    el.setAttribute('aria-label', (state.mode === 'analyze' ? '移除 ' : '打出 ') + tileName(id));
+    el.setAttribute('aria-label', (state.mode === 'setup' ? '移除 ' : '打出 ') + tileName(id));
     if (hasDrawn && i === order.length - 1 && !markedDrawn) { el.classList.add('drawn'); markedDrawn = true; }
     if (showBest && bestIds.has(id)) el.classList.add('best');
-    if (state.quiz?.answered && state.quiz.pick === id) el.classList.add('mine', state.quiz.correct ? 'ok' : 'wrong');
     el.addEventListener('click', () => onHandClick(id, i, order));
     handEl.appendChild(el);
     items.push({ el, id });
@@ -154,7 +163,7 @@ function renderPalette() {
     for (let id = a; id < b; id++) {
       const left = 4 - used[id];
       const el = tileEl(id, { size: 'md', tag: 'button', badge: left < 4 ? left : null });
-      el.disabled = left <= 0 || (state.mode === 'quiz');
+      el.disabled = left <= 0;
       el.addEventListener('click', () => addTile(id));
       row.appendChild(el);
     }
@@ -217,9 +226,7 @@ function renderDiscards(res) {
     const ties = res.rows.filter(r => r !== top && sameScore(r, top)).map(r => tileName(r.discard));
     sum.append(` ${tileName(top.discard)}${ties.length ? `（與 ${ties.join('、')} 同分）` : ''}，${top.shanten === 0 ? `聽 ${top.kinds} 種 ${top.total} 張` : `有效進張 ${top.kinds} 種 ${top.total} 張`}。`);
   }
-  const hideAnswer = state.mode === 'quiz' && !state.quiz?.answered;
-  ol.hidden = hideAnswer;
-  if (hideAnswer) { sum.textContent = '先選一張要打的牌，再看解答。'; return; }
+  ol.hidden = false;
 
   let rank = 0, prev = null;
   res.rows.forEach((r, i) => {
@@ -227,7 +234,6 @@ function renderDiscards(res) {
     prev = r;
     const li = document.createElement('li');
     li.className = 'row' + (i === 0 ? ' top1' : '');
-    if (state.quiz?.answered && state.quiz.pick === r.discard) li.classList.add('mine', state.quiz.correct ? 'ok' : 'wrong');
     const rk = document.createElement('span'); rk.className = 'rank'; rk.textContent = rank;
     const t = tileEl(r.discard, { size: 'md' });
     const st = document.createElement('div'); st.className = 'stats';
@@ -312,7 +318,6 @@ function addTile(id) {
 }
 
 function onHandClick(id, i, order) {
-  if (state.mode === 'quiz') { answerQuiz(id); return; }
   if (state.mode === 'game') { game.onHandTap(id); return; }
   const idx = state.hand.lastIndexOf(id);
   if (idx >= 0) state.hand.splice(idx, 1);
@@ -360,7 +365,7 @@ function applyCode() {
 
 // ------------------------------------------------------------------ 網址分享
 function updateHash() {
-  if (state.mode !== 'analyze') return;
+  if (state.mode !== 'setup') return;
   const p = new URLSearchParams();
   if (state.hand.length) p.set('h', state.hand.map(id => formatTiles([id])).join(''));
   if (state.melds.length) p.set('f', state.melds.map(g => formatTiles(g)).join('_'));
@@ -413,68 +418,55 @@ function quizHand() {
   return null;
 }
 
-function newQuiz() {
-  state.melds = []; state.meldDraft = []; state.seen = [];
-  state.hand = quizHand() || state.hand;
-  state.quiz = { answered: false, pick: null, correct: false };
-  $('#quiz-feedback').textContent = '';
-  changed();
-}
-
-function answerQuiz(id) {
-  if (!state.quiz || state.quiz.answered || lastResult?.mode !== 'discard') return;
+// ------------------------------------------------------------------ 「打完才看」：打牌後的回饋
+/** game.js 在你打牌之前呼叫：用目前的牌效分析評分，並看危險度 */
+function judgeDiscard(id, danger) {
+  if (settings.hint !== 'after' || lastResult?.mode !== 'discard') return;
   const rows = lastResult.result.rows;
-  const top = rows[0];
-  const mine = rows.find(r => r.discard === id);
+  const top = rows[0], mine = rows.find(r => r.discard === id);
+  if (!mine) return;
   const correct = sameScore(mine, top);
   const rank = rows.filter(r => compareRows(r, mine) < 0 && !sameScore(r, mine)).length + 1;
-  state.quiz = { answered: true, pick: id, correct };
   stats.n++; if (correct) { stats.ok++; stats.streak++; stats.best = Math.max(stats.best, stats.streak); } else stats.streak = 0;
   localStorage.setItem('mj_quiz_stats', JSON.stringify(stats));
-  const fb = $('#quiz-feedback');
+  const fb = $('#g-feedback');
   fb.textContent = '';
   const tag = document.createElement('span');
   tag.className = correct ? 'ok' : 'ng';
-  tag.textContent = correct ? '✓ 正解！' : `✗ 第 ${rank} 名`;
+  tag.textContent = correct ? '✓ 牌效最佳' : `✗ 牌效第 ${rank} 名`;
   fb.append(tag, ' ');
-  if (correct) fb.append(`打 ${tileName(id)}：${shTxt(mine.shanten)}，進張 ${mine.total} 張。`);
-  else fb.append(`打 ${tileName(id)} 進張 ${mine.total} 張${mine.worse ? '（退向聽）' : ''}；最佳是打 ${tileName(top.discard)}，進張 ${top.total} 張。`);
-  renderDiscards(lastResult.result);
-  renderHand();
-  renderQuiz();
-  maybeStartSim();
+  fb.append(correct ? `打 ${tileName(id)}，${shTxt(mine.shanten)}、進張 ${mine.total} 張。`
+    : `打 ${tileName(id)} 進張 ${mine.total} 張${mine.worse ? '（退向聽）' : ''}；最佳是打 ${tileName(top.discard)}，進張 ${top.total} 張。`);
+  if (danger && danger.mine >= 0.35 && danger.mine - danger.min >= 0.25) {
+    const w = document.createElement('div'); w.className = 'warn';
+    w.textContent = `⚠ 這張放槍危險度約 ${Math.round(danger.mine * 100)}%，最安全的是 ${tileName(danger.safest)}（約 ${Math.round(danger.min * 100)}%）。`;
+    fb.appendChild(w);
+  }
+  const sc = document.createElement('div'); sc.className = 'muted';
+  sc.textContent = `正確率 ${Math.round(stats.ok / stats.n * 100)}%（${stats.ok}/${stats.n}）· 連對 ${stats.streak} · 最佳 ${stats.best}`;
+  fb.appendChild(sc);
 }
 
-function renderQuiz() {
-  const s = stats;
-  $('#score').textContent = s.n ? `正確率 ${Math.round(s.ok / s.n * 100)}%（${s.ok}/${s.n}）· 連對 ${s.streak} · 最佳 ${s.best}` : '';
-}
-
-// 分析頁的手牌：切去練習／對局時保存，回來時還原
-let analyzerSaved = null;
-const snapAnalyzer = () => ({ hand: state.hand.slice(), melds: state.melds.map(m => m.slice()), seen: state.seen.slice() });
-
+// ------------------------------------------------------------------ 模式：對局 ⇄ 自訂牌局
 function setMode(mode) {
-  const prev = state.mode;
-  if (prev === mode) return;
-  if (prev === 'analyze') analyzerSaved = snapAnalyzer();
-  if (prev === 'game') game.leaveGame();
+  if (state.mode === mode) return;
+  if (state.mode === 'game') game.leaveGame();
   state.mode = mode;
   $('#game-card').hidden = mode !== 'game';
+  $('#input-card').hidden = mode !== 'setup';
   document.body.classList.toggle('in-game', mode === 'game');
-  document.querySelectorAll('.mode').forEach(b => b.classList.toggle('active', b.dataset.appMode === mode));
-  $('#quiz-card').hidden = mode !== 'quiz';
-  $('#input-card').hidden = mode !== 'analyze';
-  $('#hand-title').textContent = mode === 'quiz' ? '這手牌該打哪張？' : mode === 'game' ? '你的手牌' : '手牌';
-  $('#hand-hint').textContent = mode === 'quiz' ? '點一張手牌作答；最右邊隔開的是剛摸進的牌。' : '點下方牌面加入手牌；點手牌可移除。最右邊隔開的是摸進的牌。';
-  state.quiz = null;
-  if (mode === 'quiz') newQuiz();
-  else if (mode === 'game') game.enterGame();
+  $('#hand-title').textContent = mode === 'game' ? '你的手牌' : '自訂手牌';
+  $('#hand-hint').textContent = mode === 'setup' ? '點下方牌面加入手牌；點手牌可移除。最右邊隔開的是摸進的牌。' : '';
+  $('#g-feedback').textContent = '';
+  if (mode === 'game') game.enterGame();
   else {
-    if (analyzerSaved) { state.hand = analyzerSaved.hand; state.melds = analyzerSaved.melds; state.seen = analyzerSaved.seen; state.meldDraft = []; }
+    if (setupSaved) { state.hand = setupSaved.hand; state.melds = setupSaved.melds; state.seen = setupSaved.seen; }
+    state.meldDraft = [];
     changed();
   }
 }
+let setupSaved = null;
+const snapSetup = () => ({ hand: state.hand.slice(), melds: state.melds.map(m => m.slice()), seen: state.seen.slice() });
 
 // ------------------------------------------------------------------ 胡牌率模擬
 let simWorker = null, simSeq = 0;
@@ -487,7 +479,7 @@ function maybeStartSim() {
   const card = $('#sim-card');
   const hide = (msg) => { card.hidden = !msg; if (msg) { $('#sim-status').textContent = msg; $('#sim-rows').textContent = ''; } };
   if (!settings.sim || !lastResult) return hide('');
-  if (state.mode === 'quiz' && !state.quiz?.answered) return hide('');
+  if (!hintOn()) return hide('');
   const { mode, result } = lastResult;
   let cands;
   if (mode === 'discard') {
@@ -507,7 +499,7 @@ function maybeStartSim() {
   $('#sim-status').textContent = '模擬中…';
   $('#sim-rows').textContent = '';
   try {
-    simWorker = new Worker(new URL('./sim-worker.js?v=5', import.meta.url), { type: 'module' });
+    simWorker = new Worker(new URL('./sim-worker.js?v=6', import.meta.url), { type: 'module' });
   } catch { return hide('無法啟動模擬。'); }
   simWorker.onmessage = (e) => { if (myId === simSeq) renderSim(e.data); };
   simWorker.postMessage({
@@ -572,7 +564,15 @@ document.querySelectorAll('.target').forEach(b => b.addEventListener('click', ()
   $('#code').placeholder = { hand: '代碼：123m456p789s1122z', meld: '副露：123m 555z（空白分組）', seen: '場上牌：19m19p19s1234567z' }[state.target];
   syncCode();
 }));
-document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => setMode(b.dataset.appMode)));
+document.querySelectorAll('.hint-btn').forEach(b => b.addEventListener('click', () => {
+  settings.hint = b.dataset.hint;
+  localStorage.setItem('mj_settings', JSON.stringify(settings));
+  $('#g-feedback').textContent = '';
+  if (state.mode === 'game') game.refresh(); else compute();
+  toast({ on: '提示：打之前就顯示建議', after: '提示：打完才告訴你打得好不好', off: '提示：關閉' }[settings.hint]);
+}));
+$('#setup-start').addEventListener('click', () => { setupSaved = snapSetup(); if (game.startFrom(setupSaved)) setMode('game'); });
+$('#setup-back').addEventListener('click', () => { setupSaved = snapSetup(); setMode('game'); });
 $('#apply').addEventListener('click', applyCode);
 $('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } });
 $('#clear').addEventListener('click', () => {
@@ -594,13 +594,14 @@ $('#share').addEventListener('click', async () => {
     else { await navigator.clipboard.writeText(url); toast('已複製分享連結'); }
   } catch { /* 使用者取消 */ }
 });
-$('#next-q').addEventListener('click', newQuiz);
 
-loadHash();
 bindSettings();
 game.initGame({
-  state, settings, changed, renderHand, toast,
-  analyzerSnapshot: () => (state.mode === 'analyze' ? snapAnalyzer() : analyzerSaved || { hand: [], melds: [], seen: [] }),
+  state, settings, changed, renderHand, toast, judgeDiscard,
+  openSetup: () => setMode('setup'),
+  hintOn,
 });
-changed();
-renderQuiz();
+// 分享連結（#h=…）直接打開自訂牌局；否則進對局
+state.mode = '';
+if (/[#&]h=/.test(location.hash)) { loadHash(); setupSaved = snapSetup(); setMode('setup'); }
+else setMode('game');

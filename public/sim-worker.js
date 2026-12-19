@@ -1,6 +1,6 @@
 // 胡牌率模擬（獨立 worker：手牌一改就直接 terminate 重開）
 // 各候選輪流跑一小批，逐步回報，讓畫面先看到大概的結果
-import { simulateTable } from './sim3.js?v=5';
+import { simulateTable } from './sim3.js?v=6';
 
 const CHUNK = 20;
 

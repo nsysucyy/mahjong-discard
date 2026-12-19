@@ -1,10 +1,10 @@
 // 對局模式：你 + 三家 AI。牌桌顯示、你的操作、上一步、覆盤。
-import { tileName } from './engine.js?v=5';
-import { tileEl } from './tiles.js?v=5';
+import { tileName } from './engine.js?v=6';
+import { tileEl } from './tiles.js?v=6';
 import {
   createGame, step, waitingForYou, youDiscard, youTsumo, youKong, youClaim,
   handIds, seenIdsFor, liveLeft, totalDanger, visibleFor, SEAT_NAMES,
-} from './table.js?v=5';
+} from './table.js?v=6';
 
 let hooks = null;          // 由 app.js 注入：{ state, settings, changed, renderHand, toast }
 let g = null, history = [], timer = null, sel = null, reveal = false;
@@ -17,8 +17,8 @@ export function initGame(h) {
   hooks = h;
   // 操作按鈕放在手牌正下方，不用捲動
   document.querySelector('.hand-card').appendChild($('#g-prompt'));
-  $('#g-new').addEventListener('click', () => newGame(false));
-  $('#g-from').addEventListener('click', () => newGame(true));
+  $('#g-new').addEventListener('click', () => newGame(null));
+  $('#g-custom').addEventListener('click', () => hooks.openSetup());
   $('#g-undo').addEventListener('click', undo);
   $('#g-reveal').addEventListener('click', () => { reveal = !reveal; $('#g-reveal').classList.toggle('active', reveal); render(); });
 }
@@ -32,22 +32,29 @@ export function leaveGame() { clearTimeout(timer); }
 /** 給模擬用：目前牌局（只有在等你操作時才有意義） */
 export function snapshotJSON() { return g && waitingForYou(g) && g.phase !== 'over' ? JSON.stringify(g) : null; }
 
-function newGame(fromAnalyzer) {
+/** 從自訂牌局開局；成功回傳 true */
+export function startFrom(pos) {
+  if (!pos.hand.length) { hooks.toast('先輸入手牌'); return false; }
+  return newGame(pos);
+}
+
+/** 提示設定改變時重畫 */
+export function refresh() { if (g) { render(); syncAnalyzer(); } }
+
+function newGame(from) {
   const s = hooks.settings;
   const opt = {
     flowers: !!s.flowers, you: +s.seatWind, roundWind: +s.roundWind, base: +s.base,
     defense: s.aiDefense !== false, level: 'strong', seed: (Math.random() * 2 ** 31) | 0,
   };
   try {
-    if (fromAnalyzer) {
-      const a = hooks.analyzerSnapshot();
-      if (!a.hand.length) return hooks.toast('分析頁還沒有手牌');
-      opt.from = { hand: a.hand.slice(), melds: a.melds.map(m => m.slice()), seen: a.seen.slice() };
-    }
+    if (from) opt.from = { hand: from.hand.slice(), melds: from.melds.map(m => m.slice()), seen: from.seen.slice() };
     g = createGame(opt);
-  } catch (e) { return hooks.toast(e.message); }
+  } catch (e) { hooks.toast(e.message); return false; }
   history = []; sel = null;
+  document.querySelector('#g-feedback').textContent = '';
   loop();
+  return true;
 }
 
 function snapshot() { history.push(JSON.stringify(g)); if (history.length > 200) history.shift(); }
@@ -82,6 +89,13 @@ function syncAnalyzer() {
 export function onHandTap(id) {
   if (!g || !(g.phase === 'discard' && g.turn === g.you)) return;
   if (sel !== id) { sel = id; hooks.renderHand(); return; }
+  // 「打完才看」：先評這一手（牌效 + 危險度）
+  if (hooks.settings.hint === 'after') {
+    const v = vis(), h = g.seats[g.you].hand;
+    let min = 9, safest = id;
+    for (let i = 0; i < 34; i++) if (h[i]) { const d = totalDanger(g, g.you, i, v); if (d < min) { min = d; safest = i; } }
+    hooks.judgeDiscard(id, { mine: totalDanger(g, g.you, id, v), min, safest });
+  }
   snapshot();
   try { youDiscard(g, id); } catch (e) { history.pop(); return hooks.toast(e.message); }
   sel = null;
@@ -96,7 +110,7 @@ export function decorateHand(items) {
     const hit = items.filter(x => x.id === sel).pop();
     if (hit) hit.el.classList.add('sel');
   }
-  if (!myTurn) return;
+  if (!myTurn || !hooks.hintOn()) return;
   const v = vis();
   const cache = new Map();
   for (const { el, id } of items) {
@@ -118,7 +132,7 @@ function vis() {
 export function handHint() {
   if (!g) return '';
   if (g.phase === 'over') return '這局結束了，可以開新局或按「上一步」換個打法。';
-  if (g.phase === 'discard' && g.turn === g.you) return '輪到你：點一張牌選取，再點一次打出。圓點是放槍危險度（綠＝安全，紅＝危險）。';
+  if (g.phase === 'discard' && g.turn === g.you) return '輪到你：點一張牌選取，再點一次打出。' + (hooks.hintOn() ? '圓點是放槍危險度（綠＝安全，紅＝危險），底線是牌效建議。' : '');
   if (g.phase === 'youclaim') return '有人打出你可以用的牌，請在牌桌下方選擇。';
   return `等待${relName(g.turn)}…`;
 }
@@ -221,7 +235,7 @@ function renderPrompt() {
       msg.innerHTML = `<b>${winner}${how} ${tileName(r.win)}</b>　${items} ＝ <b>${r.tai} 台</b><br>`
         + `<span class="muted">每家付 底 ${g.base} ＋ ${r.tai} 台 ＝ ${g.base + r.tai}${r.type === 'tsumo' ? '（自摸三家都付）' : '（放槍的人付）'}；你 ${r.pay[g.you] >= 0 ? '+' : ''}${r.pay[g.you]}</span>`;
     }
-    p.append(msg, button('再來一局', () => newGame(false)));
+    p.append(msg, button('再來一局', () => newGame(null)));
     return;
   }
   if (g.phase === 'youclaim' && g.offer) {

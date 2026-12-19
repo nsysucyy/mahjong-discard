@@ -4,18 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f1f1b">
-<title>台麻何切 · 16 張牌效、台數與胡牌率</title>
+<title>台麻何切 · 和 AI 對局，提示可開關</title>
 <meta name="description" content="台灣麻將 16 張何切計算機：向聽數、有效進張、二階改良、聽牌台數，並用模擬估計每種打法的胡牌率與期望台數。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 54'><rect x='1' y='1' width='38' height='52' rx='6' fill='%23fbf8ef'/><text x='20' y='37' text-anchor='middle' font-size='26' font-weight='800' fill='%23c0392b'>中</text></svg>">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header class="top">
   <div class="brand">台麻何切<span>16 張</span></div>
-  <nav class="modes" role="tablist">
-    <button class="mode active" data-app-mode="analyze" role="tab">分析</button>
-    <button class="mode" data-app-mode="quiz" role="tab">練習</button>
-    <button class="mode" data-app-mode="game" role="tab">對局</button>
+  <nav class="modes" aria-label="提示">
+    <span class="hint-label">💡</span>
+    <button class="mode hint-btn" data-hint="on" title="打之前就顯示牌效建議、危險度與模擬">開</button>
+    <button class="mode hint-btn" data-hint="after" title="打完才告訴你打得好不好（練習）">打完看</button>
+    <button class="mode hint-btn" data-hint="off" title="不顯示任何提示">關</button>
   </nav>
 </header>
 
@@ -33,11 +34,13 @@
     <div id="seen-row" class="sub-row" hidden>
       <span class="label">場上</span><div id="seen" class="mini-tiles"></div>
     </div>
-    <p class="hint" id="hand-hint">點下方牌面加入手牌；點手牌可移除。</p>
+    <p class="hint" id="hand-hint"></p>
+    <div id="g-feedback" class="quiz-feedback g-feedback"></div>
   </section>
 
   <!-- 輸入區 -->
-  <section class="card input-card" id="input-card">
+  <section class="card input-card" id="input-card" hidden>
+    <div class="result-head"><h2>✏️ 自訂牌局</h2><span class="muted">輸入手牌、副露、場上牌，看分析或直接開局</span></div>
     <div class="target-tabs" role="tablist">
       <button class="target active" data-target="hand">手牌</button>
       <button class="target" data-target="meld">副露</button>
@@ -60,6 +63,10 @@
       <button id="clear" class="btn ghost">清空</button>
       <button id="share" class="btn ghost">🔗 分享</button>
     </div>
+    <div class="actions">
+      <button id="setup-start" class="btn">▶ 用這手牌開局</button>
+      <button id="setup-back" class="btn ghost">← 回牌局</button>
+    </div>
   </section>
 
   <!-- 對局 -->
@@ -67,7 +74,7 @@
     <div class="result-head"><h2 id="g-info">對局</h2><span id="g-wall" class="muted"></span></div>
     <div class="actions g-tools">
       <button id="g-new" class="btn ghost">🀄 新局</button>
-      <button id="g-from" class="btn ghost" title="用分析頁輸入的手牌、副露、場上牌開局">用分析手牌</button>
+      <button id="g-custom" class="btn ghost" title="自己輸入手牌、副露、場上牌，看分析或從這手開局">✏️ 自訂</button>
       <button id="g-undo" class="btn ghost">↶ 上一步</button>
       <button id="g-reveal" class="btn ghost">👁 看牌</button>
     </div>
@@ -90,18 +97,6 @@
     </div>
     <p class="hint">門風選「東」就是莊家。「底 = 5 台」就是常見的 100／20。收支以「台」為單位：胡牌收 底＋台（自摸三家各付），放槍或別人自摸就要付。</p>
   </details>
-
-  <!-- 練習模式 -->
-  <section class="card quiz-card" id="quiz-card" hidden>
-    <div class="quiz-head">
-      <div><b>何切練習</b> <span class="muted">點一張你要打的牌</span></div>
-      <div class="score" id="score"></div>
-    </div>
-    <div id="quiz-feedback" class="quiz-feedback"></div>
-    <div class="actions">
-      <button id="next-q" class="btn">下一題 →</button>
-    </div>
-  </section>
 
   <!-- 結果 -->
   <section class="card result-card">
@@ -131,6 +126,6 @@
 </main>
 
 <div id="toast" class="toast" role="status"></div>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>
