@@ -26,9 +26,15 @@ test/
 `m` 萬、`p` 筒、`s` 條、`z` 字（1–7 = 東南西北中發白），例：`123m456p789s1122z`。
 分享網址：`#h=<手牌，最後一張為摸進的牌>&f=<副露，用 _ 分組>&v=<已見牌>`
 
-## 部署
-- NUC：`mahjong.service`（`python3 -m http.server`，192.168.8.200:8005，以 math 身分執行）
-- Zoraxy：`mahjong.on4g.org` → `192.168.8.200:8005`
+## 本機執行
+```sh
+cd public && python3 -m http.server 8000
+```
+純靜態網站，也可以直接用 GitHub Pages 發布 `public/`。
+
+## 部署（on4g.org）
+- NUC：`mahjong.service`（`python3 -m http.server`，systemd 低權限帳號執行）
+- Zoraxy：`mahjong.on4g.org` → 內網主機 `:8005`
 - Cloudflare：`mahjong` CNAME → `on4g.org`（橘雲）
 
 ## 待做（V2 / V3）
@@ -36,3 +42,6 @@ test/
 - 台數加權（碰碰胡、混／清一色、字牌刻子、門清）
 - 防守：現物／筋／壁的安全度
 - 每日一題、練習紀錄同步到 SSO 帳號
+
+## License
+MIT
