@@ -145,3 +145,31 @@ code { background: var(--felt); padding: 0.05rem 0.3rem; border-radius: 4px; fon
 }
 
 [hidden] { display: none !important; }
+
+/* V2：台數 */
+.tai-line { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 0.45rem; padding-top: 0.4rem; border-top: 1px dashed var(--line); }
+.tai-line > .muted { font-size: 0.72rem; width: 100%; }
+.tai-item { display: inline-flex; align-items: center; gap: 4px; }
+.tai-item b { font-size: 0.85rem; color: var(--accent); }
+.summary .tai-line { margin-top: 0.5rem; }
+.win-tai { margin-top: 0.5rem; font-size: 0.88rem; line-height: 1.7; }
+.win-tai b { color: var(--accent); }
+
+/* V2：設定 */
+.settings-card summary { cursor: pointer; font-weight: 700; font-size: 0.95rem; }
+.set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.55rem 0.8rem; margin-top: 0.7rem; font-size: 0.88rem; }
+.set-grid label { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.set-grid select { font: inherit; color: var(--text); background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 0.2rem 0.35rem; }
+.set-grid input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--accent); }
+
+/* V2：模擬 */
+.sim-row {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.3rem 0.7rem;
+  background: var(--felt); border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.65rem;
+}
+.sim-row.top1 { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(242,193,78,0.25) inset; }
+.sim-stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.65rem; }
+.sim-stats .ev { margin-left: auto; font-weight: 800; color: var(--accent); }
+.sim-stats .ev small { font-weight: 500; font-size: 0.72rem; color: var(--muted); }
+.sim-row .bar { grid-column: 2; }
+.sim-row.top1 .ev::before { content: '★ '; }

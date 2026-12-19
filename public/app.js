@@ -1,4 +1,7 @@
-import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, ukeire, compareRows } from './engine.js';
+import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js';
+import { analyze } from './analyze.js';
+import { DEFAULT_RULES, WIND_NAMES } from './scoring.js';
+import { autoTurns } from './sim.js';
 import { tileEl } from './tiles.js';
 
 // ------------------------------------------------------------------ 狀態
@@ -12,6 +15,10 @@ const state = {
   quiz: null,        // { answered, pick, result }
 };
 const stats = JSON.parse(localStorage.getItem('mj_quiz_stats') || '{"n":0,"ok":0,"streak":0,"best":0}');
+// 規則與模擬設定（存在瀏覽器）
+const settings = Object.assign({ ...DEFAULT_RULES, turns: 'auto', sim: true }, JSON.parse(localStorage.getItem('mj_settings') || '{}'));
+const rules = () => ({ roundWind: +settings.roundWind, seatWind: +settings.seatWind, dealer: !!settings.dealer, base: +settings.base });
+const simTurns = () => settings.turns === 'auto' ? autoTurns(state.seen.length) : +settings.turns;
 
 const $ = (s) => document.querySelector(s);
 const SHANTEN_TXT = ['聽牌', '一向聽', '二向聽', '三向聽', '四向聽', '五向聽', '六向聽', '七向聽', '八向聽'];
@@ -38,23 +45,32 @@ try {
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
 
+// 副露 + 場上牌：自己看得到、不在手上的牌
+function seenCounts() {
+  const c = new Array(34).fill(0);
+  for (const g of state.melds) for (const id of g) c[id]++;
+  for (const id of state.seen) c[id]++;
+  return c;
+}
+
 function compute() {
   const n = state.hand.length, b = baseSize();
+  stopSim();
   const req = {
     reqId: ++reqSeq,
     counts: toCounts(state.hand),
-    melds: state.melds.length,
-    seen: (() => { const c = new Array(34).fill(0); for (const g of state.melds) for (const id of g) c[id]++; for (const id of state.seen) c[id]++; return c; })(),
+    meldGroups: state.melds.map(g => g.slice()),
+    seen: seenCounts(),
     mode: n === b + 1 ? 'discard' : 'wait',
+    drawn: n === b + 1 ? state.hand[n - 1] : null,
+    rules: rules(),
   };
   if (n !== b && n !== b + 1) { renderNeedMore(n, b); return; }
   $('#status').textContent = '計算中…';
   if (worker) worker.postMessage(req);
   else setTimeout(() => {
     const t0 = performance.now();
-    const result = req.mode === 'discard'
-      ? analyzeDiscards(req.counts, { melds: req.melds, seen: req.seen, depth2: true })
-      : (() => { const s = shanten(req.counts, req.melds); return { shanten: s, ukeire: s >= 0 ? ukeire(req.counts, req.melds, req.seen, s) : null }; })();
+    const result = analyze(req);
     onResult({ reqId: req.reqId, mode: req.mode, result, ms: performance.now() - t0 });
   }, 0);
 }
@@ -67,6 +83,7 @@ function onResult({ reqId, mode, result, ms }) {
   if (mode === 'discard') renderDiscards(result); else renderWait(result);
   if (state.mode === 'quiz') renderQuiz();
   renderHand();
+  maybeStartSim();
 }
 
 // ------------------------------------------------------------------ 渲染：手牌與輸入
@@ -158,6 +175,28 @@ function effTiles(tiles) {
   return box;
 }
 
+// 聽牌台數：「四萬 2/4 台」＝放槍 2 台、自摸 4 台
+function taiLine(tai) {
+  const div = document.createElement('div');
+  div.className = 'tai-line';
+  const lab = document.createElement('span'); lab.className = 'muted'; lab.textContent = '台數（放槍／自摸）';
+  div.appendChild(lab);
+  for (const t of tai) {
+    const it = document.createElement('span'); it.className = 'tai-item';
+    it.appendChild(tileEl(t.id, { size: 'xs' }));
+    const b = document.createElement('b'); b.textContent = `${t.ron?.tai ?? 0}／${t.tsumo?.tai ?? 0}`;
+    it.title = '放槍：' + (t.ron?.items.map(([n, k]) => `${n} ${k}`).join('、') || '無') + '\n自摸：' + (t.tsumo?.items.map(([n, k]) => `${n} ${k}`).join('、') || '無');
+    it.appendChild(b);
+    div.appendChild(it);
+  }
+  return div;
+}
+
+function taiBreakdown(sc) {
+  if (!sc) return '';
+  return sc.items.length ? sc.items.map(([n, k]) => `${n} ${k}`).join('、') + ` ＝ <b>${sc.tai} 台</b>` : '0 台';
+}
+
 function renderDiscards(res) {
   const ol = $('#rows');
   ol.textContent = '';
@@ -165,7 +204,8 @@ function renderDiscards(res) {
   const maxTotal = Math.max(1, ...res.rows.map(r => r.total));
   const sum = $('#summary');
   if (res.shanten === -1) {
-    sum.innerHTML = '<span class="big">胡牌！</span>這手牌已經組成 5 面子 + 1 雀頭。';
+    sum.innerHTML = '<span class="big">胡牌！</span>這手牌已經組成 5 面子 + 1 雀頭。'
+      + (res.win ? `<div class="win-tai">自摸：${taiBreakdown(res.win.tsumo)}<br>放槍：${taiBreakdown(res.win.ron)}</div>` : '');
   } else {
     sum.innerHTML = '';
     const big = document.createElement('span'); big.className = 'big'; big.textContent = shTxt(res.shanten);
@@ -206,6 +246,7 @@ function renderDiscards(res) {
     const spacer = document.createElement('span');
     li.append(spacer, document.createElement('span'), bar);
     if (r.tiles.length) li.appendChild(effTiles(r.tiles));
+    if (r.tai?.length) li.appendChild(taiLine(r.tai));
     ol.appendChild(li);
   });
 }
@@ -222,6 +263,7 @@ function renderWait(res) {
   const u = res.ukeire;
   sum.append(res.shanten === 0 ? `聽 ${u.tiles.length} 種，共 ${u.total} 張：` : `有效進張 ${u.tiles.length} 種，共 ${u.total} 張：`);
   sum.appendChild(effTiles(u.tiles));
+  if (res.tai?.length) sum.appendChild(taiLine(res.tai));
   const p = document.createElement('div'); p.className = 'muted'; p.style.marginTop = '0.4rem';
   p.textContent = '再加入一張摸到的牌（共 ' + (baseSize() + 1) + ' 張）就能分析該打哪張。';
   sum.appendChild(p);
@@ -229,10 +271,12 @@ function renderWait(res) {
 
 function renderNeedMore(n, b) {
   lastResult = null;
+  $('#sim-card').hidden = true;
   $('#status').textContent = '';
   $('#rows').textContent = '';
   const s = $('#summary');
-  if (n < b) s.innerHTML = `<div class="empty">還差 <b>${b - n}</b> 張。手牌需要 ${b} 張（看聽牌與進張）或 ${b + 1} 張（看何切）。</div>`;
+  if (n === 0) s.innerHTML = `<div class="empty">點下方牌面輸入手牌，或用代碼一次貼上。<br>${b} 張看聽牌與進張，${b + 1} 張（含剛摸進的牌）看該打哪張。也可以按 🎲 隨機。</div>`;
+  else if (n < b) s.innerHTML = `<div class="empty">還差 <b>${b - n}</b> 張。手牌需要 ${b} 張（看聽牌與進張）或 ${b + 1} 張（看何切）。</div>`;
   else s.innerHTML = `<div class="empty">手牌多了 <b>${n - b - 1}</b> 張（目前副露 ${state.melds.length} 組，最多 ${b + 1} 張）。</div>`;
   renderHand();
 }
@@ -394,6 +438,7 @@ function answerQuiz(id) {
   renderDiscards(lastResult.result);
   renderHand();
   renderQuiz();
+  maybeStartSim();
 }
 
 function renderQuiz() {
@@ -412,11 +457,94 @@ function setMode(mode) {
   else { state.quiz = null; changed(); }
 }
 
+// ------------------------------------------------------------------ 胡牌率模擬
+let simWorker = null, simSeq = 0;
+function stopSim() {
+  if (simWorker) { simWorker.terminate(); simWorker = null; }
+  simSeq++;
+}
+
+function maybeStartSim() {
+  const card = $('#sim-card');
+  const hide = (msg) => { card.hidden = !msg; if (msg) { $('#sim-status').textContent = msg; $('#sim-rows').textContent = ''; } };
+  if (!settings.sim || !lastResult) return hide('');
+  if (state.mode === 'quiz' && !state.quiz?.answered) return hide('');
+  const { mode, result } = lastResult;
+  const counts = toCounts(state.hand);
+  let cands;
+  if (mode === 'discard') {
+    if (result.shanten === -1) return hide('');
+    // 依牌效排名取前 6 個不同的打法
+    cands = result.rows.slice(0, 6).map(r => { const c = counts.slice(); c[r.discard]--; return { id: r.discard, counts: c }; });
+  } else {
+    if (result.shanten < 0) return hide('');
+    cands = [{ id: -1, counts }];
+  }
+  if (typeof Worker === 'undefined') return hide('這個瀏覽器不支援背景執行緒，無法模擬。');
+  card.hidden = false;
+  stopSim();
+  const myId = ++simSeq;
+  const turns = simTurns();
+  $('#sim-status').textContent = `模擬中…（剩 ${turns} 巡）`;
+  $('#sim-rows').textContent = '';
+  try {
+    simWorker = new Worker(new URL('./sim-worker.js', import.meta.url), { type: 'module' });
+  } catch { return hide('無法啟動模擬。'); }
+  simWorker.onmessage = (e) => { if (myId === simSeq) renderSim(e.data, turns, mode); };
+  simWorker.postMessage({
+    reqId: myId, cands, melds: state.melds.map(g => g.slice()), seen: seenCounts(), turns, rules: rules(),
+    target: 600, budgetMs: 8000, seed: 20261219,
+  });
+}
+
+function renderSim({ results, done, target, final }, turns, mode) {
+  const n = results[0].trials;
+  $('#sim-status').textContent = `${final ? '' : '模擬中… '}剩 ${turns} 巡 · 每種打法 ${n} 局${final ? '' : `（${Math.round(done / target * 100)}%）`}`;
+  const rows = results.map(r => {
+    const p = r.wins / r.trials;
+    return { ...r, p, err: 1.96 * Math.sqrt(p * (1 - p) / r.trials), avgTai: r.wins ? r.taiSum / r.wins : 0, ev: r.gain / r.trials };
+  }).sort((a, b) => b.ev - a.ev);
+  const box = $('#sim-rows');
+  box.textContent = '';
+  const maxP = Math.max(0.01, ...rows.map(r => r.p));
+  rows.forEach((r, i) => {
+    const li = document.createElement('li');
+    li.className = 'sim-row' + (i === 0 && rows.length > 1 ? ' top1' : '');
+    if (r.id >= 0) li.appendChild(tileEl(r.id, { size: 'md' }));
+    else { const t = document.createElement('span'); t.className = 'muted'; t.textContent = '目前手牌'; li.appendChild(t); }
+    const st = document.createElement('div'); st.className = 'sim-stats';
+    st.innerHTML = `<span class="num">${(r.p * 100).toFixed(0)}<small>% 胡</small></span>`
+      + `<span class="muted">±${(r.err * 100).toFixed(0)}% · 自摸 ${(r.tsumo / r.trials * 100).toFixed(0)}% · 平均 ${r.avgTai.toFixed(1)} 台</span>`
+      + `<span class="ev">期望 ${r.ev.toFixed(1)}<small> 台／局</small></span>`;
+    const bar = document.createElement('div'); bar.className = 'bar';
+    bar.innerHTML = `<i style="width:${(r.p / maxP * 100).toFixed(1)}%"></i>`;
+    li.append(st, bar);
+    box.appendChild(li);
+  });
+}
+
+function bindSettings() {
+  const f = $('#settings');
+  const wind = (sel) => WIND_NAMES.map((w, i) => `<option value="${i}">${w}</option>`).join('');
+  $('#set-round').innerHTML = wind(); $('#set-seat').innerHTML = wind();
+  $('#set-turns').innerHTML = '<option value="auto">自動</option>' + Array.from({ length: 14 }, (_, i) => `<option value="${i + 1}">${i + 1} 巡</option>`).join('');
+  $('#set-round').value = settings.roundWind; $('#set-seat').value = settings.seatWind;
+  $('#set-dealer').checked = !!settings.dealer; $('#set-base').value = settings.base;
+  $('#set-turns').value = settings.turns; $('#set-sim').checked = !!settings.sim;
+  f.addEventListener('change', () => {
+    settings.roundWind = +$('#set-round').value; settings.seatWind = +$('#set-seat').value;
+    settings.dealer = $('#set-dealer').checked; settings.base = +$('#set-base').value;
+    settings.turns = $('#set-turns').value; settings.sim = $('#set-sim').checked;
+    localStorage.setItem('mj_settings', JSON.stringify(settings));
+    compute();
+  });
+}
+
 // ------------------------------------------------------------------ 綁定
 document.querySelectorAll('.target').forEach(b => b.addEventListener('click', () => {
   state.target = b.dataset.target;
   document.querySelectorAll('.target').forEach(x => x.classList.toggle('active', x === b));
-  $('#code').placeholder = { hand: '代碼：123m456p789s1122z', meld: '副露：123m 555z（空白分組）', seen: '已見牌：19m19p19s1234567z' }[state.target];
+  $('#code').placeholder = { hand: '代碼：123m456p789s1122z', meld: '副露：123m 555z（空白分組）', seen: '場上牌：19m19p19s1234567z' }[state.target];
   syncCode();
 }));
 document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => setMode(b.dataset.appMode)));
@@ -444,6 +572,6 @@ $('#share').addEventListener('click', async () => {
 $('#next-q').addEventListener('click', newQuiz);
 
 loadHash();
-if (!state.hand.length && !location.hash) state.hand = parseTiles('2345m34567p12789s55z7m');
+bindSettings();
 changed();
 renderQuiz();
