@@ -1,5 +1,5 @@
 // 原創 SVG 牌面（不使用任何既有遊戲的美術素材）
-import { NUM_NAMES, HONOR_NAMES, tileName } from './engine.js';
+import { NUM_NAMES, HONOR_NAMES, FLOWER_NAMES, tileName } from './engine.js?v=3';
 
 const W = 40, H = 54;
 const C = { ink: '#1f2a44', red: '#c0392b', green: '#1e8449', blue: '#1f5fa8', face: '#fbf8ef', edge: '#d9d2bf', back: '#2f7d6d' };
@@ -28,6 +28,12 @@ function stick(x, y, color, h = 10) {
 }
 
 function face(id) {
+  if (id >= 34) { // 花：春夏秋冬（1–4，紅）梅蘭竹菊（1–4，藍）
+    const k = id - 34, color = k < 4 ? C.red : C.blue;
+    return `<text x="7" y="13" font-size="9" font-weight="700" fill="${color}">${(k % 4) + 1}</text>` +
+           `<circle cx="20" cy="31" r="12" fill="none" stroke="${color}" stroke-width="1.2" stroke-dasharray="2 2"/>` +
+           `<text x="20" y="38" text-anchor="middle" font-size="19" font-weight="800" fill="${color}">${FLOWER_NAMES[k]}</text>`;
+  }
   const n = (id % 9) + 1;
   if (id < 9) { // 萬
     return `<text x="20" y="22" text-anchor="middle" font-size="17" font-weight="700" fill="${C.ink}">${NUM_NAMES[n - 1]}</text>` +
@@ -56,6 +62,13 @@ const cache = new Map();
 export function tileSVG(id) {
   let s = cache.get(id);
   if (!s) {
+    if (id < 0) { // 牌背
+      s = `<svg viewBox="0 0 ${W} ${H + 4}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="牌背">` +
+          `<rect x="0.5" y="3.5" width="${W - 1}" height="${H}" rx="5" fill="${C.face}"/>` +
+          `<rect x="0.5" y="0.5" width="${W - 1}" height="${H}" rx="5" fill="${C.back}" stroke="#25665a"/></svg>`;
+      cache.set(id, s);
+      return s;
+    }
     s = `<svg viewBox="0 0 ${W} ${H + 4}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${tileName(id)}">` +
         `<rect x="0.5" y="3.5" width="${W - 1}" height="${H}" rx="5" fill="${C.back}"/>` +
         `<rect x="0.5" y="0.5" width="${W - 1}" height="${H}" rx="5" fill="${C.face}" stroke="${C.edge}"/>` +

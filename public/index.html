@@ -7,7 +7,7 @@
 <title>台麻何切 · 16 張牌效、台數與胡牌率</title>
 <meta name="description" content="台灣麻將 16 張何切計算機：向聽數、有效進張、二階改良、聽牌台數，並用模擬估計每種打法的胡牌率與期望台數。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 54'><rect x='1' y='1' width='38' height='52' rx='6' fill='%23fbf8ef'/><text x='20' y='37' text-anchor='middle' font-size='26' font-weight='800' fill='%23c0392b'>中</text></svg>">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="top">
@@ -15,6 +15,7 @@
   <nav class="modes" role="tablist">
     <button class="mode active" data-app-mode="analyze" role="tab">分析</button>
     <button class="mode" data-app-mode="quiz" role="tab">練習</button>
+    <button class="mode" data-app-mode="game" role="tab">對局</button>
   </nav>
 </header>
 
@@ -61,18 +62,33 @@
     </div>
   </section>
 
+  <!-- 對局 -->
+  <section class="card game-card" id="game-card" hidden>
+    <div class="result-head"><h2 id="g-info">對局</h2><span id="g-wall" class="muted"></span></div>
+    <div class="actions g-tools">
+      <button id="g-new" class="btn ghost">🀄 新局</button>
+      <button id="g-from" class="btn ghost" title="用分析頁輸入的手牌、副露、場上牌開局">用分析手牌</button>
+      <button id="g-undo" class="btn ghost">↶ 上一步</button>
+      <button id="g-reveal" class="btn ghost">👁 看牌</button>
+    </div>
+    <div id="g-table" class="g-table"></div>
+    <div id="g-prompt" class="g-prompt"></div>
+    <div id="g-log" class="g-log muted"></div>
+  </section>
+
   <!-- 規則與模擬設定 -->
   <details class="card settings-card" id="settings">
     <summary>⚙️ 規則與模擬設定</summary>
     <div class="set-grid">
       <label>圈風 <select id="set-round"></select></label>
       <label>門風 <select id="set-seat"></select></label>
-      <label><input type="checkbox" id="set-dealer"> 莊家</label>
       <label>底 = <select id="set-base"><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="10">10</option></select> 台</label>
-      <label>剩餘巡數 <select id="set-turns"></select></label>
-      <label><input type="checkbox" id="set-sim"> 模擬胡牌率</label>
+      <label><input type="checkbox" id="set-sim"> 模擬打完整局</label>
+      <label><input type="checkbox" id="set-flowers"> 花牌（對局）</label>
+      <label><input type="checkbox" id="set-defense"> AI 會防守</label>
+      <label>AI 速度 <select id="set-speed"><option value="slow">慢</option><option value="normal">普通</option><option value="fast">快</option><option value="instant">瞬間</option></select></label>
     </div>
-    <p class="hint">「底 = 5 台」就是常見的 100／20。期望值以「台」為單位：放槍收 底＋台，自摸三家各付 底＋台。剩餘巡數選「自動」時，依場上牌數估計（約 14 巡起算）。</p>
+    <p class="hint">門風選「東」就是莊家。「底 = 5 台」就是常見的 100／20。收支以「台」為單位：胡牌收 底＋台（自摸三家各付），放槍或別人自摸就要付。</p>
   </details>
 
   <!-- 練習模式 -->
@@ -100,12 +116,12 @@
   <!-- 胡牌率模擬 -->
   <section class="card sim-card" id="sim-card" hidden>
     <div class="result-head">
-      <h2>胡牌率模擬</h2>
+      <h2>打完整局模擬</h2>
       <span id="sim-status" class="muted"></span>
     </div>
     <ol id="sim-rows" class="rows"></ol>
-    <p class="hint">依期望值排序。每局：自己摸牌（可自摸）、三家各打一張（可放槍胡），對手也有機率先胡；
-    打法以速度為主，不考慮防守與對手吃碰。數字是估計，±為 95% 信賴區間。</p>
+    <p class="hint">依期望收支排序。每種打法都把這局打到結束：看不到的牌（對手手牌、牌山）每局重新隨機，
+    你和三家都交給 AI（牌效＋防守、會吃碰）。胡牌加分、放槍或別人自摸扣分，所以防守的價值也算進去了。數字是估計，±為 95% 信賴區間。</p>
   </section>
 
   <footer class="foot muted">
@@ -115,6 +131,6 @@
 </main>
 
 <div id="toast" class="toast" role="status"></div>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

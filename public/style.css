@@ -173,3 +173,50 @@ code { background: var(--felt); padding: 0.05rem 0.3rem; border-radius: 4px; fon
 .sim-stats .ev small { font-weight: 500; font-size: 0.72rem; color: var(--muted); }
 .sim-row .bar { grid-column: 2; }
 .sim-row.top1 .ev::before { content: '★ '; }
+
+/* V3：對局 */
+.g-tools { margin-bottom: 0.6rem; flex-wrap: wrap; }
+.g-tools .btn.active { background: var(--accent); color: #1b1b1b; }
+.g-tools .btn:disabled { opacity: 0.4; }
+.g-table { display: grid; gap: 0.45rem; }
+.g-seat { background: var(--felt); border: 1px solid var(--line); border-radius: 10px; padding: 0.45rem 0.55rem; }
+.g-seat.turn { border-color: var(--accent); }
+.g-seat.me { border-style: dashed; }
+.g-seat-head { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.3rem; }
+.g-flowers { display: inline-flex; gap: 2px; }
+.g-pay { margin-left: auto; font-weight: 800; }
+.g-pay.plus { color: var(--good); } .g-pay.minus { color: var(--bad); }
+.g-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.g-meld { display: inline-flex; gap: 1px; padding: 2px; background: rgba(255,255,255,0.06); border-radius: 5px; }
+.g-hidden { display: inline-flex; flex-wrap: wrap; gap: 1px; }
+.g-river { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 0.3rem; min-height: 10px; }
+.g-river .tile.claimed { opacity: 0.3; }
+.g-river .tile.last { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+.g-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.6rem; }
+.g-prompt:empty { display: none; }
+.g-prompt .btn.hot { background: var(--bad); color: #fff; font-weight: 800; }
+.g-prompt .btn .tile { margin-left: 2px; vertical-align: middle; }
+.g-offer { display: inline-flex; align-items: center; gap: 4px; font-size: 0.9rem; }
+.g-result { width: 100%; line-height: 1.7; font-size: 0.92rem; }
+.g-result b { color: var(--accent); }
+.g-log { margin-top: 0.5rem; font-size: 0.75rem; }
+.tile.sel { transform: translateY(-8px); }
+.tile.sel svg { filter: drop-shadow(0 0 4px var(--accent)); }
+.tile .danger { position: absolute; right: -2px; top: -3px; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--card); }
+.danger.d0 { background: var(--good); } .danger.d1 { background: #c9d35f; } .danger.d2 { background: #f2a14e; } .danger.d3 { background: var(--bad); }
+.g-seat .tile-xs { width: 19px; }
+/* 對局時：牌桌在上、手牌與操作在下 */
+body.in-game .game-card { order: -2; }
+body.in-game .hand-card { order: -1; }
+body:not(.in-game) #g-prompt { display: none; }
+.hand-card .g-prompt { margin-top: 0.5rem; }
+.g-tools { flex-wrap: nowrap; gap: 0.35rem; }
+.g-tools .btn { padding: 0.35rem 0.55rem; font-size: 0.8rem; flex: 1 1 auto; white-space: nowrap; }
+.g-seat { padding: 0.35rem 0.5rem; }
+.g-seat-head { margin-bottom: 0.15rem; font-size: 0.8rem; }
+.g-count { font-size: 0.75rem; }
+.g-row:empty { display: none; }
+.g-river { margin-top: 0.15rem; }
+.g-river:empty { display: none; }
+.sim-stats .deal { font-size: 0.85rem; color: var(--bad); font-weight: 700; }
+.sim-stats .ev.neg { color: var(--bad); }

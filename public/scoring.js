@@ -1,6 +1,7 @@
-// 台灣麻將（16 張）台數計算：常見規則，不含花牌、槓上開花、海底、天地胡等情境台。
+// 台灣麻將（16 張）台數計算：常見規則。
+// 花牌（rules.flowers）、海底／河底／槓上開花（rules.ctx）只有對局模式會傳入；天地胡、搶槓、七搶一不計。
 // 一手胡牌可能有多種拆法、胡牌張也可能落在不同組，取台數最高的解讀。
-import { shanten, tileName } from './engine.js';
+import { shanten, tileName } from './engine.js?v=3';
 
 export const WIND_NAMES = ['東', '南', '西', '北'];
 export const DEFAULT_RULES = { roundWind: 0, seatWind: 0, dealer: false, base: 5 };
@@ -30,10 +31,12 @@ export function decompositions(c) {
   return out;
 }
 
-/** 副露（牌 id 陣列，3 或 4 張）→ 面子 */
-export function meldGroup(ids) {
+/** 副露 → 面子。可傳牌 id 陣列（視為明的），或 { tiles, concealed }（暗槓 concealed = true） */
+export function meldGroup(m) {
+  const ids = Array.isArray(m) ? m : m.tiles;
+  const open = Array.isArray(m) ? true : !m.concealed;
   const g = [...ids].sort((a, b) => a - b);
-  return g[0] === g[g.length - 1] ? { type: 'pung', t: g[0], open: true, kong: g.length === 4 } : { type: 'chow', t: g[0], open: true };
+  return g[0] === g[g.length - 1] ? { type: 'pung', t: g[0], open, kong: g.length === 4 } : { type: 'chow', t: g[0], open };
 }
 
 /** 3n+1 張（聽牌前）的所有聽牌張（不管剩幾張） */
@@ -64,19 +67,32 @@ function scoreOne(dec, meldGroups, win, winIn, tsumo, rules, waitKinds) {
   const all = [...concealed, ...meldGroups];
   const shape = waitShape(winIn === -1 ? 'pair' : concealed[winIn], win);
   const pair = dec.pair;
-  const nMelds = meldGroups.length;
+  const nMelds = meldGroups.filter(g => g.open).length;   // 暗槓不破門清
+  const flowers = rules.flowers || [];
+  const ctx = rules.ctx || {};
 
   if (rules.dealer) add('莊家', 1);
   if (nMelds === 0 && tsumo) add('門清自摸', 3);
   else if (nMelds === 0) add('門清', 1);
   else if (tsumo) add('自摸', 1);
+  if (ctx.rinshan && tsumo) add('槓上開花', 1);
+  if (ctx.haitei && tsumo) add('海底撈月', 1);
+  if (ctx.houtei && !tsumo) add('河底撈魚', 1);
+  if (flowers.length === 8) add('八仙過海', 8);
+  else {
+    const own = flowers.filter(f => (f - 34) % 4 === rules.seatWind).length;
+    if (own) add('正花', own);
+    if ([34, 35, 36, 37].every(f => flowers.includes(f))) add('花槓（春夏秋冬）', 2);
+    if ([38, 39, 40, 41].every(f => flowers.includes(f))) add('花槓（梅蘭竹菊）', 2);
+  }
   const quanqiu = nMelds === 5 && !tsumo;
   if (quanqiu) add('全求人', 2);
   if (!quanqiu && waitKinds === 1 && (shape === '單吊' || shape === '邊張' || shape === '嵌張')) add(`獨聽（${shape}）`, 1);
 
   const pungs = all.filter(g => g.type === 'pung');
   // 放槍胡在刻子上：那組算明刻
-  const darkPungs = concealed.filter((g, i) => g.type === 'pung' && !(i === winIn && !tsumo)).length;
+  const darkPungs = concealed.filter((g, i) => g.type === 'pung' && !(i === winIn && !tsumo)).length
+    + meldGroups.filter(g => !g.open && g.type === 'pung').length;
   const dragonP = pungs.filter(g => g.t >= 31).map(g => g.t);
   const windP = pungs.filter(g => g.t >= 27 && g.t <= 30).map(g => g.t);
 
@@ -103,7 +119,7 @@ function scoreOne(dec, meldGroups, win, winIn, tsumo, rules, waitKinds) {
   else if (darkPungs === 4) add('四暗刻', 5);
   else if (darkPungs === 3) add('三暗刻', 2);
 
-  if (!tsumo && !honor && shape === '兩面' && all.every(g => g.type === 'chow')) add('平胡', 2);
+  if (!tsumo && !honor && !flowers.length && shape === '兩面' && all.every(g => g.type === 'chow')) add('平胡', 2);
 
   return { tai: items.reduce((s, [, n]) => s + n, 0), items, shape };
 }

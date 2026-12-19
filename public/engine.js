@@ -11,7 +11,11 @@ export const HONOR_NAMES = ['東', '南', '西', '北', '中', '發', '白'];
 export const NUM_NAMES = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 export const SUIT_NAMES = { m: '萬', p: '筒', s: '條' };
 
+export const FLOWER_NAMES = ['春', '夏', '秋', '冬', '梅', '蘭', '竹', '菊'];
+
 export function tileName(id) {
+  if (id < 0) return '牌背';
+  if (id >= 34) return FLOWER_NAMES[id - 34];
   if (id >= 27) return HONOR_NAMES[id - 27];
   const suit = SUITS[Math.floor(id / 9)];
   return NUM_NAMES[id % 9] + SUIT_NAMES[suit];

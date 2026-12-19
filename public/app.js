@@ -1,8 +1,8 @@
-import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js';
-import { analyze } from './analyze.js';
-import { DEFAULT_RULES, WIND_NAMES } from './scoring.js';
-import { autoTurns } from './sim.js';
-import { tileEl } from './tiles.js';
+import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=3';
+import { analyze } from './analyze.js?v=3';
+import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=3';
+import * as game from './game.js?v=3';
+import { tileEl } from './tiles.js?v=3';
 
 // ------------------------------------------------------------------ 狀態
 const state = {
@@ -16,9 +16,9 @@ const state = {
 };
 const stats = JSON.parse(localStorage.getItem('mj_quiz_stats') || '{"n":0,"ok":0,"streak":0,"best":0}');
 // 規則與模擬設定（存在瀏覽器）
-const settings = Object.assign({ ...DEFAULT_RULES, turns: 'auto', sim: true }, JSON.parse(localStorage.getItem('mj_settings') || '{}'));
-const rules = () => ({ roundWind: +settings.roundWind, seatWind: +settings.seatWind, dealer: !!settings.dealer, base: +settings.base });
-const simTurns = () => settings.turns === 'auto' ? autoTurns(state.seen.length) : +settings.turns;
+const settings = Object.assign({ ...DEFAULT_RULES, turns: 'auto', sim: true, flowers: false, aiDefense: true, speed: 'normal' }, JSON.parse(localStorage.getItem('mj_settings') || '{}'));
+// 莊家固定是東家：門風選東就是莊
+const rules = () => ({ roundWind: +settings.roundWind, seatWind: +settings.seatWind, dealer: +settings.seatWind === 0, base: +settings.base });
 
 const $ = (s) => document.querySelector(s);
 const SHANTEN_TXT = ['聽牌', '一向聽', '二向聽', '三向聽', '四向聽', '五向聽', '六向聽', '七向聽', '八向聽'];
@@ -40,7 +40,7 @@ const baseSize = () => 16 - 3 * state.melds.length;
 // ------------------------------------------------------------------ Worker（不支援時退回主執行緒）
 let worker = null, reqSeq = 0;
 try {
-  worker = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => onResult(e.data);
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
@@ -101,17 +101,20 @@ function renderHand() {
     const top = lastResult.result.rows[0];
     for (const r of lastResult.result.rows) if (sameScore(r, top)) bestIds.add(r.discard);
   }
-  const showBest = state.mode === 'analyze' || state.quiz?.answered;
+  const showBest = state.mode === 'analyze' || state.mode === 'game' || state.quiz?.answered;
   let markedDrawn = false;
+  const items = [];
   order.forEach((id, i) => {
     const el = tileEl(id, { size: 'lg', tag: 'button' });
-    el.setAttribute('aria-label', (state.mode === 'quiz' ? '打出 ' : '移除 ') + tileName(id));
+    el.setAttribute('aria-label', (state.mode === 'analyze' ? '移除 ' : '打出 ') + tileName(id));
     if (hasDrawn && i === order.length - 1 && !markedDrawn) { el.classList.add('drawn'); markedDrawn = true; }
     if (showBest && bestIds.has(id)) el.classList.add('best');
     if (state.quiz?.answered && state.quiz.pick === id) el.classList.add('mine', state.quiz.correct ? 'ok' : 'wrong');
     el.addEventListener('click', () => onHandClick(id, i, order));
     handEl.appendChild(el);
+    items.push({ el, id });
   });
+  if (state.mode === 'game') { game.decorateHand(items); $('#hand-hint').textContent = game.handHint(); }
   $('#hand-count').textContent = `${state.hand.length} / ${b + 1} 張` + (state.melds.length ? `（副露 ${state.melds.length} 組）` : '');
 
   const mRow = $('#melds-row'), mEl = $('#melds');
@@ -132,7 +135,7 @@ function renderHand() {
 
   const sRow = $('#seen-row'), sEl = $('#seen');
   sEl.textContent = '';
-  sRow.hidden = !state.seen.length;
+  sRow.hidden = !state.seen.length || state.mode === 'game';   // 對局時牌河已顯示在牌桌上
   [...state.seen].sort((a, c) => a - c).forEach(id => {
     const el = tileEl(id, { size: 'xs', tag: 'button' });
     el.addEventListener('click', () => { state.seen.splice(state.seen.indexOf(id), 1); changed(); });
@@ -310,6 +313,7 @@ function addTile(id) {
 
 function onHandClick(id, i, order) {
   if (state.mode === 'quiz') { answerQuiz(id); return; }
+  if (state.mode === 'game') { game.onHandTap(id); return; }
   const idx = state.hand.lastIndexOf(id);
   if (idx >= 0) state.hand.splice(idx, 1);
   changed();
@@ -446,15 +450,30 @@ function renderQuiz() {
   $('#score').textContent = s.n ? `正確率 ${Math.round(s.ok / s.n * 100)}%（${s.ok}/${s.n}）· 連對 ${s.streak} · 最佳 ${s.best}` : '';
 }
 
+// 分析頁的手牌：切去練習／對局時保存，回來時還原
+let analyzerSaved = null;
+const snapAnalyzer = () => ({ hand: state.hand.slice(), melds: state.melds.map(m => m.slice()), seen: state.seen.slice() });
+
 function setMode(mode) {
+  const prev = state.mode;
+  if (prev === mode) return;
+  if (prev === 'analyze') analyzerSaved = snapAnalyzer();
+  if (prev === 'game') game.leaveGame();
   state.mode = mode;
+  $('#game-card').hidden = mode !== 'game';
+  document.body.classList.toggle('in-game', mode === 'game');
   document.querySelectorAll('.mode').forEach(b => b.classList.toggle('active', b.dataset.appMode === mode));
   $('#quiz-card').hidden = mode !== 'quiz';
-  $('#input-card').hidden = mode === 'quiz';
-  $('#hand-title').textContent = mode === 'quiz' ? '這手牌該打哪張？' : '手牌';
+  $('#input-card').hidden = mode !== 'analyze';
+  $('#hand-title').textContent = mode === 'quiz' ? '這手牌該打哪張？' : mode === 'game' ? '你的手牌' : '手牌';
   $('#hand-hint').textContent = mode === 'quiz' ? '點一張手牌作答；最右邊隔開的是剛摸進的牌。' : '點下方牌面加入手牌；點手牌可移除。最右邊隔開的是摸進的牌。';
+  state.quiz = null;
   if (mode === 'quiz') newQuiz();
-  else { state.quiz = null; changed(); }
+  else if (mode === 'game') game.enterGame();
+  else {
+    if (analyzerSaved) { state.hand = analyzerSaved.hand; state.melds = analyzerSaved.melds; state.seen = analyzerSaved.seen; state.meldDraft = []; }
+    changed();
+  }
 }
 
 // ------------------------------------------------------------------ 胡牌率模擬
@@ -470,39 +489,43 @@ function maybeStartSim() {
   if (!settings.sim || !lastResult) return hide('');
   if (state.mode === 'quiz' && !state.quiz?.answered) return hide('');
   const { mode, result } = lastResult;
-  const counts = toCounts(state.hand);
   let cands;
   if (mode === 'discard') {
     if (result.shanten === -1) return hide('');
-    // 依牌效排名取前 6 個不同的打法
-    cands = result.rows.slice(0, 6).map(r => { const c = counts.slice(); c[r.discard]--; return { id: r.discard, counts: c }; });
+    // 依牌效排名取前 5 個不同的打法
+    cands = result.rows.slice(0, 5).map(r => r.discard);
   } else {
     if (result.shanten < 0) return hide('');
-    cands = [{ id: -1, counts }];
+    cands = [-1];
   }
   if (typeof Worker === 'undefined') return hide('這個瀏覽器不支援背景執行緒，無法模擬。');
+  const gameJSON = state.mode === 'game' ? game.snapshotJSON() : null;
+  if (state.mode === 'game' && !gameJSON) return hide('');
   card.hidden = false;
   stopSim();
   const myId = ++simSeq;
-  const turns = simTurns();
-  $('#sim-status').textContent = `模擬中…（剩 ${turns} 巡）`;
+  $('#sim-status').textContent = '模擬中…';
   $('#sim-rows').textContent = '';
   try {
-    simWorker = new Worker(new URL('./sim-worker.js', import.meta.url), { type: 'module' });
+    simWorker = new Worker(new URL('./sim-worker.js?v=3', import.meta.url), { type: 'module' });
   } catch { return hide('無法啟動模擬。'); }
-  simWorker.onmessage = (e) => { if (myId === simSeq) renderSim(e.data, turns, mode); };
+  simWorker.onmessage = (e) => { if (myId === simSeq) renderSim(e.data); };
   simWorker.postMessage({
-    reqId: myId, cands, melds: state.melds.map(g => g.slice()), seen: seenCounts(), turns, rules: rules(),
-    target: 600, budgetMs: 8000, seed: 20261219,
+    reqId: myId, cands, seed: 20261219, target: 300, budgetMs: 9000,
+    game: gameJSON,
+    from: { hand: state.hand.slice(), melds: state.melds.map(g => g.slice()), seen: state.seen.slice() },
+    opts: { you: +settings.seatWind, roundWind: +settings.roundWind, flowers: !!settings.flowers, base: +settings.base, defense: settings.aiDefense !== false },
   });
 }
 
-function renderSim({ results, done, target, final }, turns, mode) {
+function renderSim({ results, done, target, final, error }) {
+  if (error) { $('#sim-status').textContent = '模擬失敗：' + error; return; }
   const n = results[0].trials;
-  $('#sim-status').textContent = `${final ? '' : '模擬中… '}剩 ${turns} 巡 · 每種打法 ${n} 局${final ? '' : `（${Math.round(done / target * 100)}%）`}`;
+  $('#sim-status').textContent = `${final ? '' : '模擬中… '}每種打法 ${n} 局${final ? '' : `（${Math.round(done / target * 100)}%）`}`;
   const rows = results.map(r => {
-    const p = r.wins / r.trials;
-    return { ...r, p, err: 1.96 * Math.sqrt(p * (1 - p) / r.trials), avgTai: r.wins ? r.taiSum / r.wins : 0, ev: r.gain / r.trials };
+    const p = r.wins / r.trials, ev = r.gain / r.trials;
+    const sd = Math.sqrt(Math.max(0, r.gain2 / r.trials - ev * ev));
+    return { ...r, p, deal: r.dealIn / r.trials, avgTai: r.wins ? r.taiSum / r.wins : 0, ev, evErr: 1.96 * sd / Math.sqrt(r.trials) };
   }).sort((a, b) => b.ev - a.ev);
   const box = $('#sim-rows');
   box.textContent = '';
@@ -514,8 +537,9 @@ function renderSim({ results, done, target, final }, turns, mode) {
     else { const t = document.createElement('span'); t.className = 'muted'; t.textContent = '目前手牌'; li.appendChild(t); }
     const st = document.createElement('div'); st.className = 'sim-stats';
     st.innerHTML = `<span class="num">${(r.p * 100).toFixed(0)}<small>% 胡</small></span>`
-      + `<span class="muted">±${(r.err * 100).toFixed(0)}% · 自摸 ${(r.tsumo / r.trials * 100).toFixed(0)}% · 平均 ${r.avgTai.toFixed(1)} 台</span>`
-      + `<span class="ev">期望 ${r.ev.toFixed(1)}<small> 台／局</small></span>`;
+      + `<span class="deal">放槍 ${(r.deal * 100).toFixed(0)}%</span>`
+      + `<span class="muted">自摸 ${(r.tsumo / r.trials * 100).toFixed(0)}% · 平均 ${r.avgTai.toFixed(1)} 台 · 流局 ${(r.draw / r.trials * 100).toFixed(0)}%</span>`
+      + `<span class="ev ${r.ev < 0 ? 'neg' : ''}">期望 ${r.ev >= 0 ? '+' : ''}${r.ev.toFixed(1)}<small> ±${r.evErr.toFixed(1)} 台／局</small></span>`;
     const bar = document.createElement('div'); bar.className = 'bar';
     bar.innerHTML = `<i style="width:${(r.p / maxP * 100).toFixed(1)}%"></i>`;
     li.append(st, bar);
@@ -527,14 +551,15 @@ function bindSettings() {
   const f = $('#settings');
   const wind = (sel) => WIND_NAMES.map((w, i) => `<option value="${i}">${w}</option>`).join('');
   $('#set-round').innerHTML = wind(); $('#set-seat').innerHTML = wind();
-  $('#set-turns').innerHTML = '<option value="auto">自動</option>' + Array.from({ length: 14 }, (_, i) => `<option value="${i + 1}">${i + 1} 巡</option>`).join('');
   $('#set-round').value = settings.roundWind; $('#set-seat').value = settings.seatWind;
-  $('#set-dealer').checked = !!settings.dealer; $('#set-base').value = settings.base;
-  $('#set-turns').value = settings.turns; $('#set-sim').checked = !!settings.sim;
+  $('#set-base').value = settings.base;
+  $('#set-sim').checked = !!settings.sim;
+  $('#set-flowers').checked = !!settings.flowers; $('#set-defense').checked = settings.aiDefense !== false; $('#set-speed').value = settings.speed;
   f.addEventListener('change', () => {
     settings.roundWind = +$('#set-round').value; settings.seatWind = +$('#set-seat').value;
-    settings.dealer = $('#set-dealer').checked; settings.base = +$('#set-base').value;
-    settings.turns = $('#set-turns').value; settings.sim = $('#set-sim').checked;
+    settings.base = +$('#set-base').value;
+    settings.sim = $('#set-sim').checked;
+    settings.flowers = $('#set-flowers').checked; settings.aiDefense = $('#set-defense').checked; settings.speed = $('#set-speed').value;
     localStorage.setItem('mj_settings', JSON.stringify(settings));
     compute();
   });
@@ -573,5 +598,9 @@ $('#next-q').addEventListener('click', newQuiz);
 
 loadHash();
 bindSettings();
+game.initGame({
+  state, settings, changed, renderHand, toast,
+  analyzerSnapshot: () => (state.mode === 'analyze' ? snapAnalyzer() : analyzerSaved || { hand: [], melds: [], seen: [] }),
+});
 changed();
 renderQuiz();
