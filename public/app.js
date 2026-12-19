@@ -1,8 +1,8 @@
-import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=3';
-import { analyze } from './analyze.js?v=3';
-import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=3';
-import * as game from './game.js?v=3';
-import { tileEl } from './tiles.js?v=3';
+import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=4';
+import { analyze } from './analyze.js?v=4';
+import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=4';
+import * as game from './game.js?v=4';
+import { tileEl } from './tiles.js?v=4';
 
 // ------------------------------------------------------------------ 狀態
 const state = {
@@ -40,7 +40,7 @@ const baseSize = () => 16 - 3 * state.melds.length;
 // ------------------------------------------------------------------ Worker（不支援時退回主執行緒）
 let worker = null, reqSeq = 0;
 try {
-  worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => onResult(e.data);
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
@@ -507,7 +507,7 @@ function maybeStartSim() {
   $('#sim-status').textContent = '模擬中…';
   $('#sim-rows').textContent = '';
   try {
-    simWorker = new Worker(new URL('./sim-worker.js?v=3', import.meta.url), { type: 'module' });
+    simWorker = new Worker(new URL('./sim-worker.js?v=4', import.meta.url), { type: 'module' });
   } catch { return hide('無法啟動模擬。'); }
   simWorker.onmessage = (e) => { if (myId === simSeq) renderSim(e.data); };
   simWorker.postMessage({

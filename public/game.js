@@ -1,10 +1,10 @@
 // 對局模式：你 + 三家 AI。牌桌顯示、你的操作、上一步、覆盤。
-import { tileName } from './engine.js?v=3';
-import { tileEl } from './tiles.js?v=3';
+import { tileName } from './engine.js?v=4';
+import { tileEl } from './tiles.js?v=4';
 import {
   createGame, step, waitingForYou, youDiscard, youTsumo, youKong, youClaim,
   handIds, seenIdsFor, liveLeft, totalDanger, visibleFor, SEAT_NAMES,
-} from './table.js?v=3';
+} from './table.js?v=4';
 
 let hooks = null;          // 由 app.js 注入：{ state, settings, changed, renderHand, toast }
 let g = null, history = [], timer = null, sel = null, reveal = false;
@@ -130,53 +130,73 @@ function act(fn) {
 }
 
 // ------------------------------------------------------------------ 畫面
-function seatBlock(s) {
-  const st = g.seats[s];
-  const box = document.createElement('div');
-  box.className = 'g-seat' + (g.turn === s && g.phase !== 'over' ? ' turn' : '') + (s === g.you ? ' me' : '');
-  const head = document.createElement('div'); head.className = 'g-seat-head';
-  const name = document.createElement('b');
-  name.textContent = `${SEAT_NAMES[s]}家${s === 0 ? '（莊）' : ''}・${relName(s)}`;
-  head.appendChild(name);
-  if (st.flowers.length) {
-    const fl = document.createElement('span'); fl.className = 'g-flowers';
-    st.flowers.forEach(f => fl.appendChild(tileEl(f, { size: 'xs' })));
-    head.appendChild(fl);
-  }
+// 牌桌位置：你在下、下家在右、對家在上、上家在左
+const POS = ['bottom', 'right', 'top', 'left'];
+const posOf = (s) => POS[(s - g.you + 4) % 4];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+/** 座位資訊：名字、花、副露、手牌（背面或攤開）、收支 */
+function seatPanel(s) {
+  const st = g.seats[s], pos = posOf(s);
+  const box = el('div', `g-seat g-${pos}` + (g.turn === s && g.phase !== 'over' ? ' turn' : ''));
+  const tag = el('div', 'g-tag');
+  tag.append(el('b', null, SEAT_NAMES[s]), el('span', null, s === g.you ? '你' : relName(s)));
+  if (s === 0) tag.appendChild(el('i', 'g-dealer', '莊'));
+  box.appendChild(tag);
   if (g.result?.pay) {
     const p = g.result.pay[s];
-    const pay = document.createElement('span'); pay.className = 'g-pay ' + (p > 0 ? 'plus' : p < 0 ? 'minus' : '');
-    pay.textContent = (p > 0 ? '+' : '') + p;
-    head.appendChild(pay);
-  }
-  box.appendChild(head);
-
-  const row = document.createElement('div'); row.className = 'g-row';
-  for (const m of st.melds) {
-    const grp = document.createElement('span'); grp.className = 'g-meld';
-    m.tiles.forEach((id, i) => grp.appendChild(tileEl(m.concealed && (i === 0 || i === 3) && s !== g.you && !reveal && g.phase !== 'over' ? -1 : id, { size: 'xs' })));
-    row.appendChild(grp);
+    box.appendChild(el('div', 'g-pay ' + (p > 0 ? 'plus' : p < 0 ? 'minus' : ''), (p > 0 ? '+' : '') + p));
   }
   if (s !== g.you) {
-    const hand = document.createElement('span'); hand.className = 'g-hidden';
-    const show = reveal || g.phase === 'over';
     const ids = [];
     for (let i = 0; i < 34; i++) for (let k = 0; k < st.hand[i]; k++) ids.push(i);
+    const show = reveal || g.phase === 'over';
+    const hand = el('div', 'g-hand' + (show ? ' open' : ''));
     if (show) ids.forEach(id => hand.appendChild(tileEl(id, { size: 'xs' })));
-    else { const n = document.createElement('span'); n.className = 'muted g-count'; n.textContent = `${ids.length} 張`; head.insertBefore(n, head.children[1] || null); }
-    if (show) row.appendChild(hand);
+    else if (pos === 'top') ids.forEach(() => hand.appendChild(el('i', 'g-back')));
+    else hand.appendChild(el('span', 'g-count', `${ids.length} 張`));
+    box.appendChild(hand);
   }
-  box.appendChild(row);
-
-  const river = document.createElement('div'); river.className = 'g-river';
-  st.river.forEach((r, i) => {
-    const el = tileEl(r.id, { size: 'xs' });
-    if (r.claimed) el.classList.add('claimed');
-    if (g.lastDiscard && g.lastDiscard.seat === s && i === st.river.length - 1 && !r.claimed) el.classList.add('last');
-    river.appendChild(el);
-  });
-  box.appendChild(river);
+  if (st.melds.length) {
+    const ms = el('div', 'g-melds');
+    for (const m of st.melds) {
+      const grp = el('span', 'g-meld');
+      m.tiles.forEach((id, i) => grp.appendChild(tileEl(m.concealed && (i === 0 || i === 3) && s !== g.you && !reveal && g.phase !== 'over' ? -1 : id, { size: 'xs' })));
+      ms.appendChild(grp);
+    }
+    box.appendChild(ms);
+  }
+  if (st.flowers.length) {
+    const fl = el('div', 'g-flowers');
+    st.flowers.forEach(f => fl.appendChild(tileEl(f, { size: 'xs' })));
+    box.appendChild(fl);
+  }
   return box;
+}
+
+function riverEl(s) {
+  const st = g.seats[s];
+  const river = el('div', `g-river g-r-${posOf(s)}` + (g.turn === s && g.phase !== 'over' ? ' turn' : ''));
+  st.river.forEach((r, i) => {
+    const t = tileEl(r.id, { size: 'xs' });
+    if (r.claimed) t.classList.add('claimed');
+    if (g.lastDiscard && g.lastDiscard.seat === s && i === st.river.length - 1 && !r.claimed) t.classList.add('last');
+    river.appendChild(t);
+  });
+  return river;
+}
+
+/** 中央羅盤：四家風位（依你的視角）、輪到誰、牌山剩幾張 */
+function compass() {
+  const c = el('div', 'g-compass');
+  for (let s = 0; s < 4; s++) {
+    const w = el('span', `g-w g-w-${posOf(s)}` + (g.turn === s && g.phase !== 'over' ? ' on' : ''), SEAT_NAMES[s]);
+    c.appendChild(w);
+  }
+  const mid = el('div', 'g-mid');
+  mid.append(el('b', null, `${SEAT_NAMES[g.roundWind]}風圈`), el('span', null, `剩 ${liveLeft(g)}`));
+  c.appendChild(mid);
+  return c;
 }
 
 function button(label, fn, cls = '') {
@@ -230,14 +250,17 @@ function renderPrompt() {
 
 export function render() {
   if (!g) return;
-  const ri = $('#g-info');
-  ri.textContent = `${SEAT_NAMES[g.roundWind]}風圈・你是${SEAT_NAMES[g.you]}家${g.flowersOn ? '・有花' : ''}`;
+  $('#g-info').textContent = `你是${SEAT_NAMES[g.you]}家${g.you === 0 ? '（莊）' : ''}${g.flowersOn ? '・有花' : ''}`;
   $('#g-wall').textContent = `牌山剩 ${liveLeft(g)} 張`;
   $('#g-undo').disabled = !history.length;
   const tb = $('#g-table');
+  tb.className = 'g-board';
   tb.textContent = '';
-  for (const k of [2, 3, 1, 0]) tb.appendChild(seatBlock((g.you + k) % 4));   // 對家、上家、下家、你
+  const seat = (k) => (g.you + k) % 4;          // 0 你、1 下家、2 對家、3 上家
+  const center = el('div', 'g-center');
+  center.append(riverEl(seat(2)), riverEl(seat(3)), compass(), riverEl(seat(1)), riverEl(seat(0)));
+  tb.append(seatPanel(seat(2)), seatPanel(seat(3)), center, seatPanel(seat(1)), seatPanel(seat(0)));
   renderPrompt();
-  $('#g-log').textContent = g.log.slice(-4).join('　·　');
+  $('#g-log').textContent = g.log.slice(-3).join('　·　');
   if (hooks.state.mode === 'game') $('#hand-hint').textContent = handHint();
 }
