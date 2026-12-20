@@ -8,8 +8,8 @@
 //  - 自己的打法：先求向聽數最少；聽牌時選剩餘聽牌張最多的；其餘用牌的連接度決定。
 //  - 收入（以台為單位）：放槍 = 底 + 台；自摸 = 3 × (底 + 台)。
 //  - 每個候選打法使用相同的亂數種子（共同隨機數），讓比較的誤差更小。
-import { shanten } from './engine.js?v=6';
-import { scoreWin, waitsOf, DEFAULT_RULES } from './scoring.js?v=6';
+import { shanten } from './engine.js?v=7';
+import { scoreWin, waitsOf, DEFAULT_RULES } from './scoring.js?v=7';
 
 export function mulberry32(a) {
   return function () {

@@ -1,7 +1,7 @@
 // 台灣麻將（16 張）台數計算：常見規則。
 // 花牌（rules.flowers）、海底／河底／槓上開花（rules.ctx）只有對局模式會傳入；天地胡、搶槓、七搶一不計。
 // 一手胡牌可能有多種拆法、胡牌張也可能落在不同組，取台數最高的解讀。
-import { shanten, tileName } from './engine.js?v=6';
+import { shanten, tileName } from './engine.js?v=7';
 
 export const WIND_NAMES = ['東', '南', '西', '北'];
 export const DEFAULT_RULES = { roundWind: 0, seatWind: 0, dealer: false, base: 5 };

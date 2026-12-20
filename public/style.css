@@ -305,3 +305,36 @@ body:not(.in-game) #g-prompt { display: none; }
   .brand span { margin-left: .25rem; }
   .top .mode { padding-left: .55rem; padding-right: .55rem; }
 }
+
+/* 手牌寬度由 fitHand() 算：一排放得下就一排，不然平均兩排 */
+.hand .tile-lg { width: var(--tw, clamp(30px, 5.6vw, 44px)); }
+.hand { gap: 10px 3px; }
+
+/* 打完看：剛才那一手的分析 */
+.fb-ana { margin-top: .6rem; border: 1px solid var(--line); border-radius: 12px; background: rgba(0,0,0,.18); padding: .5rem .6rem .6rem; }
+.fb-ana summary { cursor: pointer; font-weight: 800; font-size: .88rem; color: var(--accent); }
+.fb-rows { display: grid; gap: 5px; margin-top: .5rem; }
+.fb-row { display: grid; grid-template-columns: 1.3em 24px 1fr; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 9px; background: var(--card); border: 1px solid transparent; }
+.fb-row.best { border-color: rgba(242,193,78,.55); }
+.fb-row.mine { border-color: var(--good); }
+.fb-row.mine:not(.best) { border-color: var(--bad); }
+.fb-rk { font-weight: 800; color: var(--muted); text-align: center; font-size: .85rem; }
+.fb-row.best .fb-rk { color: var(--accent); }
+.fb-info > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .84rem; }
+.fb-n { font-weight: 800; } .fb-n small { font-weight: 400; color: var(--muted); }
+.fb-2 { color: var(--muted); font-size: .78rem; }
+.fb-tag { font-size: .7rem; font-weight: 800; padding: 0 .45rem; border-radius: 999px; }
+.fb-tag.ok { background: rgba(242,193,78,.2); color: var(--accent); }
+.fb-tag.me { background: rgba(90,200,140,.18); color: var(--good); }
+.fb-row.mine:not(.best) .fb-tag.me { background: rgba(230,90,90,.18); color: var(--bad); }
+.fb-bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.08); margin-top: 4px; overflow: hidden; }
+.fb-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.fb-eff { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: .55rem; font-size: .8rem; color: var(--muted); }
+.fb-w { display: inline-flex; align-items: center; gap: 2px; color: var(--text); }
+.fb-note { margin: .5rem 0 0; font-size: .74rem; color: var(--muted); line-height: 1.55; }
+
+/* 上家／下家攤牌：桌機排成直的一長列 */
+@media (min-width: 560px) {
+  .g-left .g-hand.open, .g-right .g-hand.open { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 1px; }
+  .g-left .g-hand.open .tile-xs, .g-right .g-hand.open .tile-xs { width: 17px; }
+}

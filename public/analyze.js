@@ -1,6 +1,6 @@
 // 分析主流程（worker 與主執行緒共用）：牌效 + 聽牌台數 + 胡牌台數
-import { analyzeDiscards, ukeire, shanten } from './engine.js?v=6';
-import { tenpaiTai, scoreWin } from './scoring.js?v=6';
+import { analyzeDiscards, ukeire, shanten } from './engine.js?v=7';
+import { tenpaiTai, scoreWin } from './scoring.js?v=7';
 
 /**
  * @param {{counts:number[], meldGroups:number[][], seen:number[], mode:'discard'|'wait', drawn:number|null, rules:object}} req

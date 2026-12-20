@@ -1,5 +1,5 @@
 // 原創 SVG 牌面（不使用任何既有遊戲的美術素材）
-import { NUM_NAMES, HONOR_NAMES, FLOWER_NAMES, tileName } from './engine.js?v=6';
+import { NUM_NAMES, HONOR_NAMES, FLOWER_NAMES, tileName } from './engine.js?v=7';
 
 const W = 40, H = 54;
 const C = { ink: '#1f2a44', red: '#c0392b', green: '#1e8449', blue: '#1f5fa8', face: '#fbf8ef', edge: '#d9d2bf', back: '#2f7d6d' };

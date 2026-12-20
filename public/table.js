@@ -5,9 +5,9 @@
 // 遊戲狀態是純資料（可 JSON 複製），方便「上一步」與背景模擬。
 //
 // 簡化：不做搶槓、過水、七搶一、連莊；AI 不暗槓／加槓（明槓也不做，改用碰）。
-import { shanten, tileName } from './engine.js?v=6';
-import { scoreWin } from './scoring.js?v=6';
-import { mulberry32 } from './sim.js?v=6';
+import { shanten, tileName } from './engine.js?v=7';
+import { scoreWin } from './scoring.js?v=7';
+import { mulberry32 } from './sim.js?v=7';
 
 export const SEAT_NAMES = ['東', '南', '西', '北'];
 const DEAD_DEFAULT = 16;          // 台麻留 16 張不摸（海底）

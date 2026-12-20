@@ -1,8 +1,8 @@
-import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=6';
-import { analyze } from './analyze.js?v=6';
-import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=6';
-import * as game from './game.js?v=6';
-import { tileEl } from './tiles.js?v=6';
+import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=7';
+import { analyze } from './analyze.js?v=7';
+import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=7';
+import * as game from './game.js?v=7';
+import { tileEl } from './tiles.js?v=7';
 
 // ------------------------------------------------------------------ 狀態
 const state = {
@@ -41,7 +41,7 @@ const baseSize = () => 16 - 3 * state.melds.length;
 // ------------------------------------------------------------------ Worker（不支援時退回主執行緒）
 let worker = null, reqSeq = 0;
 try {
-  worker = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=7', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => onResult(e.data);
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
@@ -97,6 +97,22 @@ function applyHintVisibility() {
 }
 
 // ------------------------------------------------------------------ 渲染：手牌與輸入
+// 手牌排版：放得下就一排；放不下就平均分成兩排（例如 9＋8），不要剩幾張孤零零掉到下一行
+function fitHand() {
+  const el = $('#hand');
+  const n = el.children.length;
+  if (!n) return;
+  const cs = getComputedStyle(el);
+  const W = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  if (W <= 0) return;
+  const GAP = 3, extra = el.querySelector('.drawn') ? 10 : 0, MAX = 52, MIN1 = 34;
+  const widthFor = (perRow) => (W - (perRow - 1) * GAP - extra) / perRow - 0.5;
+  let tw = widthFor(n);
+  if (tw < MIN1) tw = widthFor(Math.ceil(n / 2));
+  el.style.setProperty('--tw', Math.min(MAX, Math.floor(tw * 10) / 10) + 'px');
+}
+if (window.ResizeObserver) new ResizeObserver(() => fitHand()).observe(document.getElementById('hand'));
+
 function renderHand() {
   const handEl = $('#hand');
   handEl.textContent = '';
@@ -123,6 +139,7 @@ function renderHand() {
     handEl.appendChild(el);
     items.push({ el, id });
   });
+  fitHand();
   if (state.mode === 'game') { game.decorateHand(items); $('#hand-hint').textContent = game.handHint(); }
   $('#hand-count').textContent = `${state.hand.length} / ${b + 1} 張` + (state.melds.length ? `（副露 ${state.melds.length} 組）` : '');
 
@@ -445,6 +462,63 @@ function judgeDiscard(id, danger) {
   const sc = document.createElement('div'); sc.className = 'muted';
   sc.textContent = `正確率 ${Math.round(stats.ok / stats.n * 100)}%（${stats.ok}/${stats.n}）· 連對 ${stats.streak} · 最佳 ${stats.best}`;
   fb.appendChild(sc);
+  fb.appendChild(afterAnalysis(rows, id));
+}
+
+// 「打完看」：把剛才那一手每種打法排出來（牌效排序），你打的那張標出來
+function afterAnalysis(rows, mineId) {
+  const box = document.createElement('details');
+  box.className = 'fb-ana';
+  box.open = true;
+  const sm = document.createElement('summary');
+  sm.textContent = '📊 剛才這一手的分析';
+  box.appendChild(sm);
+  const top = rows[0];
+  const shown = rows.slice(0, 6);
+  const mineRow = rows.find(r => r.discard === mineId);
+  if (mineRow && !shown.includes(mineRow)) shown.push(mineRow);
+  const maxTotal = Math.max(1, ...shown.map(r => r.total));
+  const list = document.createElement('div');
+  list.className = 'fb-rows';
+  let rank = 0, prev = null;
+  rows.forEach((r, i) => {
+    if (!prev || !sameScore(prev, r)) rank = i + 1;
+    prev = r;
+    if (!shown.includes(r)) return;
+    const row = document.createElement('div');
+    const isBest = sameScore(r, top), isMine = r.discard === mineId;
+    row.className = 'fb-row' + (isBest ? ' best' : '') + (isMine ? ' mine' : '');
+    const rk = document.createElement('span'); rk.className = 'fb-rk'; rk.textContent = rank;
+    const t = tileEl(r.discard, { size: 'sm' });
+    const info = document.createElement('div'); info.className = 'fb-info';
+    const l1 = document.createElement('div');
+    l1.innerHTML = `<b>打${tileName(r.discard)}</b>`
+      + `<span class="pill${r.shanten === 0 ? ' tenpai' : ''}${r.worse ? ' worse' : ''}">${r.worse ? '退向聽・' : ''}${shTxt(r.shanten)}</span>`
+      + `<span class="fb-n">${r.total}<small> 張／${r.kinds} 種</small></span>`
+      + (r.second ? `<span class="fb-2">改良 ${r.second.avg.toFixed(1)}</span>` : '')
+      + (isMine ? '<span class="fb-tag me">你打的</span>' : '') + (isBest ? '<span class="fb-tag ok">最佳</span>' : '');
+    const bar = document.createElement('div'); bar.className = 'fb-bar';
+    bar.innerHTML = `<i style="width:${(r.total / maxTotal * 100).toFixed(1)}%"></i>`;
+    info.append(l1, bar);
+    row.append(rk, t, info);
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+  if (top.tiles?.length) {
+    const eff = document.createElement('div'); eff.className = 'fb-eff';
+    eff.append(`最佳打法（打${tileName(top.discard)}）等的牌：`);
+    for (const { id, left } of top.tiles) {
+      const w = document.createElement('span'); w.className = 'fb-w';
+      w.appendChild(tileEl(id, { size: 'xs' }));
+      w.append(`×${left}`);
+      eff.appendChild(w);
+    }
+    box.appendChild(eff);
+  }
+  const note = document.createElement('p'); note.className = 'fb-note';
+  note.textContent = '排序：先比向聽，再比有效進張，再比改良（二階）。這是「牌效」最佳，沒有算台數和對手；想看含防守、台數的整局期望，到設定勾「模擬打完整局」。';
+  box.appendChild(note);
+  return box;
 }
 
 // ------------------------------------------------------------------ 模式：對局 ⇄ 自訂牌局
@@ -499,7 +573,7 @@ function maybeStartSim() {
   $('#sim-status').textContent = '模擬中…';
   $('#sim-rows').textContent = '';
   try {
-    simWorker = new Worker(new URL('./sim-worker.js?v=6', import.meta.url), { type: 'module' });
+    simWorker = new Worker(new URL('./sim-worker.js?v=7', import.meta.url), { type: 'module' });
   } catch { return hide('無法啟動模擬。'); }
   simWorker.onmessage = (e) => { if (myId === simSeq) renderSim(e.data); };
   simWorker.postMessage({

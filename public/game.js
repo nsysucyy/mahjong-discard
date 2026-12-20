@@ -1,10 +1,10 @@
 // 對局模式：你 + 三家 AI。牌桌顯示、你的操作、上一步、覆盤。
-import { tileName } from './engine.js?v=6';
-import { tileEl } from './tiles.js?v=6';
+import { tileName } from './engine.js?v=7';
+import { tileEl } from './tiles.js?v=7';
 import {
   createGame, step, waitingForYou, youDiscard, youTsumo, youKong, youClaim,
   handIds, seenIdsFor, liveLeft, totalDanger, visibleFor, SEAT_NAMES,
-} from './table.js?v=6';
+} from './table.js?v=7';
 
 let hooks = null;          // 由 app.js 注入：{ state, settings, changed, renderHand, toast }
 let g = null, history = [], timer = null, sel = null, reveal = false;
