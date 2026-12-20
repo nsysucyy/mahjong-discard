@@ -1,9 +1,9 @@
-import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=8';
-import { analyze } from './analyze.js?v=8';
-import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=8';
-import * as game from './game.js?v=8';
-import { tileEl } from './tiles.js?v=8';
-import * as real from './reality.js?v=8';
+import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=9';
+import { analyze } from './analyze.js?v=9';
+import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=9';
+import * as game from './game.js?v=9';
+import { tileEl } from './tiles.js?v=9';
+import * as real from './reality.js?v=9';
 
 // ------------------------------------------------------------------ 狀態
 const state = {
@@ -50,7 +50,7 @@ const baseSize = () => 16 - 3 * state.melds.length;
 // ------------------------------------------------------------------ Worker（不支援時退回主執行緒）
 let worker = null, reqSeq = 0;
 try {
-  worker = new Worker(new URL('./worker.js?v=8', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => onResult(e.data);
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
@@ -706,7 +706,7 @@ function maybeStartSim() {
   $('#sim-status').textContent = '模擬中…';
   $('#sim-rows').textContent = '';
   try {
-    simWorker = new Worker(new URL('./sim-worker.js?v=8', import.meta.url), { type: 'module' });
+    simWorker = new Worker(new URL('./sim-worker.js?v=9', import.meta.url), { type: 'module' });
   } catch { return hide('無法啟動模擬。'); }
   simWorker.onmessage = (e) => { if (myId === simSeq) renderSim(e.data); };
   simWorker.postMessage({
@@ -829,4 +829,5 @@ game.initGame({
 // 分享連結（#h=…）直接打開自訂牌局；否則進對局
 state.mode = '';
 if (/[#&]h=/.test(location.hash)) { loadHash(); setupSaved = snapSetup(); setMode('setup'); }
+else if (location.hash === '#setup') { history.replaceState(null, '', location.pathname); setupSaved = snapSetup(); setMode('setup'); }
 else setMode('game');

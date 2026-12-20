@@ -7,9 +7,9 @@
 // 連莊：renchan＝莊家連了幾莊。莊家胡＝台數多「連N拉N」2N 台；閒家胡而莊家付錢＝莊家多付 莊家1台＋2N 台。
 // 輪莊與圈數由對局層（game.js 打四圈）管理。
 // 簡化：不做搶槓、過水、七搶一；AI 不暗槓／加槓（明槓也不做，改用碰）。
-import { shanten, tileName } from './engine.js?v=8';
-import { scoreWin } from './scoring.js?v=8';
-import { mulberry32 } from './sim.js?v=8';
+import { shanten, tileName } from './engine.js?v=9';
+import { scoreWin } from './scoring.js?v=9';
+import { mulberry32 } from './sim.js?v=9';
 
 export const SEAT_NAMES = ['東', '南', '西', '北'];
 const DEAD_DEFAULT = 16;          // 台麻留 16 張不摸（海底）

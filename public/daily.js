@@ -1,6 +1,6 @@
 // 每日一題：依台北日期固定出一手 17 張，大家同一天看到同一題
-import { shanten, analyzeDiscards, compareRows, tileName } from './engine.js?v=8';
-import { tileEl } from './tiles.js?v=8';
+import { shanten, analyzeDiscards, compareRows, tileName } from './engine.js?v=9';
+import { tileEl } from './tiles.js?v=9';
 
 const $ = (s) => document.querySelector(s);
 const SHANTEN_TXT = ['聽牌', '一向聽', '二向聽', '三向聽', '四向聽'];

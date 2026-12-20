@@ -4,7 +4,7 @@
 // 危險度沿用對局 AI 的估法（table.js 的 dangerOf／threatOf）：
 // 現物、筋、壁、字牌見張數，乘上各家「大概聽牌了」的程度（吃碰幾組、打了幾張；可手動標「聽了」）。
 // 這是經驗估計，不是讀牌。
-import { dangerOf, threatOf } from './table.js?v=8';
+import { dangerOf, threatOf } from './table.js?v=9';
 
 // 對手索引：0 下家、1 對家、2 上家（和牌桌上「你之後第 1、2、3 家」一致）
 export const OPP_NAMES = ['下家', '對家', '上家'];
@@ -22,7 +22,7 @@ export function oppTiles(opp) {
 
 /** 組一個只含看得到資訊的「牌桌」給 dangerOf／threatOf 用：座位 0 是你，1–3 是下家、對家、上家 */
 function pseudoTable(opp) {
-  const seat = (o) => ({ river: o.river.map(id => ({ id, claimed: false })), melds: o.melds.map(m => ({ tiles: m, concealed: false })), hand: [], flowers: [] });
+  const seat = (o) => ({ river: [...o.river.map(id => ({ id, claimed: false })), ...(o.safe || []).map(id => ({ id, claimed: true }))], melds: o.melds.map(m => ({ tiles: m, concealed: false })), hand: [], flowers: [] });
   return { seats: [{ river: [], melds: [], hand: [], flowers: [] }, ...opp.map(seat)] };
 }
 

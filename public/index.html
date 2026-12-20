@@ -7,7 +7,7 @@
 <title>台麻何切 · 和 AI 對局，提示可開關</title>
 <meta name="description" content="台灣麻將 16 張何切計算機：向聽數、有效進張、二階改良、聽牌台數，並用模擬估計每種打法的胡牌率與期望台數。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 54'><rect x='1' y='1' width='38' height='52' rx='6' fill='%23fbf8ef'/><text x='20' y='37' text-anchor='middle' font-size='26' font-weight='800' fill='%23c0392b'>中</text></svg>">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3426593468399593"
      crossorigin="anonymous"></script>
 </head>
@@ -42,7 +42,7 @@
 
   <!-- 現實模式：照實際牌桌輸入 -->
   <section class="card input-card" id="input-card" hidden>
-    <div class="result-head"><h2>🀄 現實模式</h2><span class="muted">照實際牌桌輸入，告訴你該打哪張</span></div>
+    <div class="result-head"><h2>🔍 局面分析</h2><span class="muted">輸入一個局面，看該打哪張（<a href="real.html">一步一步記整局 →</a>）</span></div>
     <ol class="rl-steps">
       <li><b>我的手牌</b>：點下面的牌加進去，<b>剛摸進的那張最後點</b>（17 張才會告訴你打哪張）。</li>
       <li>切到<b>上家／對家／下家</b>，點他們<b>打出來的牌</b>；有吃碰就切「吃碰」輸入，看起來聽了就勾「聽了」。</li>
@@ -94,7 +94,8 @@
     <div class="actions g-tools">
       <button id="g-new" class="btn ghost" title="打一局就好（不記分）">🀄 單局</button>
       <button id="g-match-btn" class="btn ghost" title="照規則打東南西北四圈：輪莊、連莊、累計分數">🏆 打四圈</button>
-      <button id="g-custom" class="btn ghost" title="照實際牌桌輸入手牌和別人打的牌，告訴你該打哪張">📝 現實模式</button>
+      <a class="btn ghost" href="real.html" title="打真實麻將時帶著用：一步一步記牌局，隨時告訴你打哪張、要不要吃碰">📝 現實模式</a>
+      <button id="g-custom" class="btn ghost" title="直接輸入一個局面（手牌＋三家打出的牌），看該打哪張">🔍 局面分析</button>
       <button id="g-undo" class="btn ghost">↶ 上一步</button>
       <button id="g-reveal" class="btn ghost">👁 看牌</button>
     </div>
@@ -164,6 +165,6 @@
 </main>
 
 <div id="toast" class="toast" role="status"></div>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

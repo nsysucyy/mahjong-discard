@@ -1,8 +1,8 @@
 // V3 模擬：用四人牌桌引擎把每種打法「打到這局結束」。
 // 對手手牌與牌山每局重新隨機（只動你看不到的牌），你和三家都由 AI（快速版、會防守）接手。
 // 收支直接來自結算：自己胡 +、放槍 −、別人自摸也要付，所以防守的價值會自然算進期望值。
-import { createGame, youDiscard, runUntilInput } from './table.js?v=8';
-import { mulberry32 } from './sim.js?v=8';
+import { createGame, youDiscard, runUntilInput } from './table.js?v=9';
+import { mulberry32 } from './sim.js?v=9';
 
 /** 重新分配看不到的牌：三家手牌 + 牌山（花牌只會回到牌山） */
 export function resampleHidden(g, rng) {
