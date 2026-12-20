@@ -1,8 +1,8 @@
-import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=7';
-import { analyze } from './analyze.js?v=7';
-import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=7';
-import * as game from './game.js?v=7';
-import { tileEl } from './tiles.js?v=7';
+import { parseTiles, formatTiles, toCounts, tileName, shanten, analyzeDiscards, compareRows } from './engine.js?v=8';
+import { analyze } from './analyze.js?v=8';
+import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=8';
+import * as game from './game.js?v=8';
+import { tileEl } from './tiles.js?v=8';
 
 // ------------------------------------------------------------------ 狀態
 const state = {
@@ -19,7 +19,9 @@ const settings = Object.assign({ ...DEFAULT_RULES, sim: true, flowers: false, ai
 // 莊家固定是東家：門風選東就是莊
 // 提示：on＝打之前就顯示；after＝打完才告訴你打得好不好；off＝不顯示
 const hintOn = () => state.mode === 'setup' || settings.hint === 'on';
-const rules = () => ({ roundWind: +settings.roundWind, seatWind: +settings.seatWind, dealer: +settings.seatWind === 0, base: +settings.base });
+// 對局中照牌局的場況（打四圈會換風、連莊）；分析模式照設定
+const rules = () => ({ roundWind: +settings.roundWind, seatWind: +settings.seatWind, dealer: +settings.seatWind === 0, base: +settings.base,
+  ...(state.mode === 'game' ? game.gameWinds() || {} : {}) });
 
 const $ = (s) => document.querySelector(s);
 const SHANTEN_TXT = ['聽牌', '一向聽', '二向聽', '三向聽', '四向聽', '五向聽', '六向聽', '七向聽', '八向聽'];
@@ -41,7 +43,7 @@ const baseSize = () => 16 - 3 * state.melds.length;
 // ------------------------------------------------------------------ Worker（不支援時退回主執行緒）
 let worker = null, reqSeq = 0;
 try {
-  worker = new Worker(new URL('./worker.js?v=7', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=8', import.meta.url), { type: 'module' });
   worker.onmessage = (e) => onResult(e.data);
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
@@ -573,7 +575,7 @@ function maybeStartSim() {
   $('#sim-status').textContent = '模擬中…';
   $('#sim-rows').textContent = '';
   try {
-    simWorker = new Worker(new URL('./sim-worker.js?v=7', import.meta.url), { type: 'module' });
+    simWorker = new Worker(new URL('./sim-worker.js?v=8', import.meta.url), { type: 'module' });
   } catch { return hide('無法啟動模擬。'); }
   simWorker.onmessage = (e) => { if (myId === simSeq) renderSim(e.data); };
   simWorker.postMessage({

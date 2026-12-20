@@ -75,3 +75,26 @@ console.log('from-current:', g.result.type, g.result.winner ?? '', g.log.slice(-
 const v = visibleFor(g, 1); assert.equal(v.length, 34);
 assert.ok(totalDanger(g, 1, 0) >= 0);
 console.log('ok table');
+
+// 連莊：收支加總為 0；閒家胡時莊家多付 1＋2N
+{
+  let seen = 0;
+  for (let i = 0; i < 300 && seen < 20; i++) {
+    const g = createGame({ seed: 7000 + i, youAI: true, renchan: 2, base: 5 });
+    while (step(g)) { /* */ }
+    const r = g.result;
+    if (r.type === 'draw') continue;
+    assert.equal(r.pay.reduce((a, b) => a + b, 0), 0);
+    if (r.winner === 0) {
+      assert.ok(r.score.items.some(([n]) => n === '連2拉2'), '莊家胡要有連2拉2');
+      assert.equal(r.dealerExtra, 0);
+    } else if (r.type === 'tsumo' || r.from === 0) {
+      assert.equal(r.dealerExtra, 5);
+      assert.equal(-r.pay[0], 5 + r.tai + 5);
+      seen++;
+    }
+  }
+  assert.ok(seen > 0, '要測到閒家胡、莊家付錢');
+  console.log('ok renchan', seen);
+}
+

@@ -7,7 +7,7 @@
 <title>台麻何切 · 和 AI 對局，提示可開關</title>
 <meta name="description" content="台灣麻將 16 張何切計算機：向聽數、有效進張、二階改良、聽牌台數，並用模擬估計每種打法的胡牌率與期望台數。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 54'><rect x='1' y='1' width='38' height='52' rx='6' fill='%23fbf8ef'/><text x='20' y='37' text-anchor='middle' font-size='26' font-weight='800' fill='%23c0392b'>中</text></svg>">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3426593468399593"
      crossorigin="anonymous"></script>
 </head>
@@ -75,11 +75,13 @@
   <section class="card game-card" id="game-card" hidden>
     <div class="result-head"><h2 id="g-info">對局</h2><span id="g-wall" class="muted"></span></div>
     <div class="actions g-tools">
-      <button id="g-new" class="btn ghost">🀄 新局</button>
+      <button id="g-new" class="btn ghost" title="打一局就好（不記分）">🀄 單局</button>
+      <button id="g-match-btn" class="btn ghost" title="照規則打東南西北四圈：輪莊、連莊、累計分數">🏆 打四圈</button>
       <button id="g-custom" class="btn ghost" title="自己輸入手牌、副露、場上牌，看分析或從這手開局">✏️ 自訂</button>
       <button id="g-undo" class="btn ghost">↶ 上一步</button>
       <button id="g-reveal" class="btn ghost">👁 看牌</button>
     </div>
+    <div id="g-match" class="g-match" hidden></div>
     <div id="g-log" class="g-log muted"></div>
     <div id="g-table" class="g-table"></div>
     <div id="g-prompt" class="g-prompt"></div>
@@ -97,7 +99,24 @@
       <label><input type="checkbox" id="set-defense"> AI 會防守</label>
       <label>AI 速度 <select id="set-speed"><option value="slow">慢</option><option value="normal">普通</option><option value="fast">快</option><option value="instant">瞬間</option></select></label>
     </div>
-    <p class="hint">門風選「東」就是莊家。「底 = 5 台」就是常見的 100／20。收支以「台」為單位：胡牌收 底＋台（自摸三家各付），放槍或別人自摸就要付。</p>
+    <dl class="set-notes">
+      <dt>模擬打完整局</dt>
+      <dd>
+        <p><b>開：</b>「分析結果」下面會多一張「打完整局模擬」卡。電腦拿牌效前 5 名的打法，每一種都假裝你打了，再把這局打到結束最多 300 次（約 3～9 秒，邊算邊更新）。每次對手的手牌和牌山都重新洗，四家都交給 AI 打。最後列出每種打法的<b>胡牌率、放槍率、平均幾台</b>，以及<b>期望收支</b>（贏的台數減掉放槍、被自摸輸的），照期望值排第一名。</p>
+        <p><b>關：</b>只看上面的「牌效」排名：先比向聽數，再比進張數，再比改良。算得很快，但<b>不管這手能胡幾台、會不會放槍、牌山剩多少</b>。</p>
+        <p class="muted">什麼時候差最多：牌效差不多的兩張、或場上有人可能聽牌時，模擬會告訴你哪張比較划算。手機比較慢可以關掉。上方💡切在「打完看」或「關」時，不論這裡開不開都不會顯示模擬。已經胡了就不模擬。</p>
+      </dd>
+      <dt>圈風／門風</dt>
+      <dd>分析時用來算台數（圈風、門風的字牌刻子各 1 台）。門風選「東」就是莊家（胡牌多 1 台）。<b>打四圈時會自動照局數換</b>，這兩格只用在分析和單局。</dd>
+      <dt>底</dt>
+      <dd>「底 = 5 台」就是常見的 100／20。收支以「台」為單位：胡牌收 底＋台（自摸三家各付），放槍或被自摸就要付。莊家付錢時多付莊家 1 台，連莊再加「連N拉N」2N 台。</dd>
+      <dt>花牌（對局）</dt>
+      <dd>對局加入 8 張花牌，摸到自動補牌，胡牌時正花、花槓另算台。分析模式不受影響。</dd>
+      <dt>AI 會防守</dt>
+      <dd>開：三家 AI 看到有人快聽牌時會避開危險牌（打現物、筋牌），比較像真人。關：AI 只顧自己的牌效，比較容易放槍給你。</dd>
+      <dt>AI 速度</dt>
+      <dd>AI 每打一張牌停多久。「瞬間」會直接跳到輪到你。</dd>
+    </dl>
   </details>
 
   <!-- 結果 -->
@@ -128,6 +147,6 @@
 </main>
 
 <div id="toast" class="toast" role="status"></div>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

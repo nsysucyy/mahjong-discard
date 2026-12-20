@@ -1,7 +1,7 @@
 // 台灣麻將（16 張）台數計算：常見規則。
 // 花牌（rules.flowers）、海底／河底／槓上開花（rules.ctx）只有對局模式會傳入；天地胡、搶槓、七搶一不計。
 // 一手胡牌可能有多種拆法、胡牌張也可能落在不同組，取台數最高的解讀。
-import { shanten, tileName } from './engine.js?v=7';
+import { shanten, tileName } from './engine.js?v=8';
 
 export const WIND_NAMES = ['東', '南', '西', '北'];
 export const DEFAULT_RULES = { roundWind: 0, seatWind: 0, dealer: false, base: 5 };
@@ -72,6 +72,7 @@ function scoreOne(dec, meldGroups, win, winIn, tsumo, rules, waitKinds) {
   const ctx = rules.ctx || {};
 
   if (rules.dealer) add('莊家', 1);
+  if (rules.dealer && rules.renchan > 0) add(`連${rules.renchan}拉${rules.renchan}`, 2 * rules.renchan);
   if (nMelds === 0 && tsumo) add('門清自摸', 3);
   else if (nMelds === 0) add('門清', 1);
   else if (tsumo) add('自摸', 1);
@@ -130,7 +131,7 @@ function scoreOne(dec, meldGroups, win, winIn, tsumo, rules, waitKinds) {
  * @param {number[][]} melds 副露（牌 id 陣列）
  * @param {number} win 胡的那張
  * @param {boolean} tsumo 自摸
- * @param {object} rules { roundWind, seatWind, dealer }
+ * @param {object} rules { roundWind, seatWind, dealer, renchan（莊家連幾莊，0＝沒連）}
  * @param {number} [waitKinds] 聽幾種牌（判斷獨聽用；省略時自動計算）
  * @returns {{tai:number, items:[string,number][], shape:string} | null}
  */

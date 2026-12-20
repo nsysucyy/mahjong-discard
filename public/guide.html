@@ -8,7 +8,7 @@
 <meta name="description" content="台灣麻將 16 張新手教學：什麼是何切、向聽數和有效進張怎麼算、二階改良是什麼、常見台數，以及怎麼用台麻何切練習和 AI 對局。">
 <link rel="canonical" href="https://mahjong.on4g.org/guide.html">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 54'><rect x='1' y='1' width='38' height='52' rx='6' fill='%23fbf8ef'/><text x='20' y='37' text-anchor='middle' font-size='26' font-weight='800' fill='%23c0392b'>中</text></svg>">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3426593468399593"
      crossorigin="anonymous"></script>
 </head>
@@ -120,8 +120,8 @@
   <footer class="foot muted"><a href="./">台麻何切</a>・<a href="daily.html">每日一題</a>・<a href="privacy.html">隱私權政策</a>・<a href="https://on4g.org">on4g.org</a></footer>
 </main>
 <script type="module">
-import { parseTiles } from './engine.js?v=7';
-import { tileEl } from './tiles.js?v=7';
+import { parseTiles } from './engine.js?v=8';
+import { tileEl } from './tiles.js?v=8';
 for (const el of document.querySelectorAll('.gd-hand[data-t]')) {
   try {
     for (const id of parseTiles(el.dataset.t)) el.append(tileEl(id, { size: 'sm' }));

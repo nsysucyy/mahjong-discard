@@ -1,10 +1,10 @@
 // 對局模式：你 + 三家 AI。牌桌顯示、你的操作、上一步、覆盤。
-import { tileName } from './engine.js?v=7';
-import { tileEl } from './tiles.js?v=7';
+import { tileName } from './engine.js?v=8';
+import { tileEl } from './tiles.js?v=8';
 import {
   createGame, step, waitingForYou, youDiscard, youTsumo, youKong, youClaim,
   handIds, seenIdsFor, liveLeft, totalDanger, visibleFor, SEAT_NAMES,
-} from './table.js?v=7';
+} from './table.js?v=8';
 
 let hooks = null;          // 由 app.js 注入：{ state, settings, changed, renderHand, toast }
 let g = null, history = [], timer = null, sel = null, reveal = false;
@@ -18,6 +18,7 @@ export function initGame(h) {
   // 操作按鈕放在手牌正下方，不用捲動
   document.querySelector('.hand-card').appendChild($('#g-prompt'));
   $('#g-new').addEventListener('click', () => newGame(null));
+  $('#g-match-btn').addEventListener('click', onMatchButton);
   $('#g-custom').addEventListener('click', () => hooks.openSetup());
   $('#g-undo').addEventListener('click', undo);
   $('#g-reveal').addEventListener('click', () => { reveal = !reveal; $('#g-reveal').classList.toggle('active', reveal); render(); });
@@ -25,7 +26,8 @@ export function initGame(h) {
 
 /** 進入對局分頁：沒有進行中的牌局就開新局 */
 export function enterGame() {
-  if (!g) newGame(false); else loop();
+  if (g) return loop();
+  if (match && !match.done) newGame(null, true); else newGame(false);
 }
 export function leaveGame() { clearTimeout(timer); }
 
@@ -38,19 +40,31 @@ export function startFrom(pos) {
   return newGame(pos);
 }
 
+/** 分析器用的場況：目前牌局的圈風、你的門風、是不是莊、連幾莊 */
+export function gameWinds() {
+  if (!g) return null;
+  return { roundWind: g.roundWind, seatWind: g.you, dealer: g.you === 0, renchan: g.you === 0 ? g.renchan | 0 : 0 };
+}
+
 /** 提示設定改變時重畫 */
 export function refresh() { if (g) { render(); syncAnalyzer(); } }
 
-function newGame(from) {
+function newGame(from, inMatch = false) {
   const s = hooks.settings;
   const opt = {
     flowers: !!s.flowers, you: +s.seatWind, roundWind: +s.roundWind, base: +s.base,
     defense: s.aiDefense !== false, level: 'strong', seed: (Math.random() * 2 ** 31) | 0,
   };
+  if (inMatch) {
+    // 打四圈：風位跟著莊家走（東家＝莊家），你永遠坐同一個位子
+    opt.you = (4 - match.dealer) % 4; opt.roundWind = roundOf(match); opt.renchan = match.renchan;
+    opt.flowers = !!match.flowers; opt.base = match.base;
+  }
   try {
     if (from) opt.from = { hand: from.hand.slice(), melds: from.melds.map(m => m.slice()), seen: from.seen.slice() };
     g = createGame(opt);
   } catch (e) { hooks.toast(e.message); return false; }
+  if (inMatch) { g.inMatch = true; g.mDealer = match.dealer; g.mLabel = handLabel(match); }
   history = []; sel = null;
   document.querySelector('#g-feedback').textContent = '';
   loop();
@@ -60,6 +74,8 @@ function newGame(from) {
 function snapshot() { history.push(JSON.stringify(g)); if (history.length > 200) history.shift(); }
 function undo() {
   if (!history.length) return hooks.toast('沒有上一步了');
+  // 這局已經記進四圈的分數：退回去就把分數也還原
+  if (g.committed && match?.prev) { match = JSON.parse(match.prev); saveMatch(); }
   g = JSON.parse(history.pop()); sel = null;
   loop();
 }
@@ -69,6 +85,7 @@ function loop() {
   clearTimeout(timer);
   const ms = SPEED[hooks.settings.speed || 'normal'];
   if (ms === 0) { let n = 0; while (n++ < 2000 && step(g)) { /* 瞬間 */ } }
+  commitHand();
   render();
   if (waitingForYou(g)) { syncAnalyzer(); return; }
   timer = setTimeout(() => { step(g); loop(); }, ms);
@@ -131,7 +148,7 @@ function vis() {
 
 export function handHint() {
   if (!g) return '';
-  if (g.phase === 'over') return '這局結束了，可以開新局或按「上一步」換個打法。';
+  if (g.phase === 'over') return g.inMatch ? '這局結束了，按「下一局」繼續打四圈；也可以按「上一步」換個打法（分數會一起退回）。' : '這局結束了，可以開新局或按「上一步」換個打法。';
   if (g.phase === 'discard' && g.turn === g.you) return '輪到你：點一張牌選取，再點一次打出。' + (hooks.hintOn() ? '圓點是放槍危險度（綠＝安全，紅＝危險），底線是牌效建議。' : '');
   if (g.phase === 'youclaim') return '有人打出你可以用的牌，請在牌桌下方選擇。';
   return `等待${relName(g.turn)}…`;
@@ -156,7 +173,7 @@ function seatPanel(s) {
   const box = el('div', `g-seat g-${pos}` + (g.turn === s && g.phase !== 'over' ? ' turn' : ''));
   const tag = el('div', 'g-tag');
   tag.append(el('b', null, SEAT_NAMES[s]), el('span', null, s === g.you ? '你' : relName(s)));
-  if (s === 0) tag.appendChild(el('i', 'g-dealer', '莊'));
+  if (s === 0) tag.appendChild(el('i', 'g-dealer', g.renchan ? `莊・連${g.renchan}` : '莊'));
   box.appendChild(tag);
   if (g.result?.pay) {
     const p = g.result.pay[s];
@@ -232,8 +249,20 @@ function renderPrompt() {
       const winner = r.winner === g.you ? '你' : `${SEAT_NAMES[r.winner]}家（${relName(r.winner)}）`;
       const how = r.type === 'tsumo' ? '自摸' : `胡 ${r.from === g.you ? '你' : relName(r.from)} 打的`;
       const items = r.score?.items.map(([n, k]) => `${n} ${k}`).join('、') || '無台';
+      const n = g.renchan | 0;
+      const extra = r.dealerExtra ? `；莊家多付 ${r.dealerExtra}（莊家 1 台${n ? `＋連${n}拉${n} ${2 * n} 台` : ''}）` : '';
       msg.innerHTML = `<b>${winner}${how} ${tileName(r.win)}</b>　${items} ＝ <b>${r.tai} 台</b><br>`
-        + `<span class="muted">每家付 底 ${g.base} ＋ ${r.tai} 台 ＝ ${g.base + r.tai}${r.type === 'tsumo' ? '（自摸三家都付）' : '（放槍的人付）'}；你 ${r.pay[g.you] >= 0 ? '+' : ''}${r.pay[g.you]}</span>`;
+        + `<span class="muted">每家付 底 ${g.base} ＋ ${r.tai} 台 ＝ ${g.base + r.tai}${r.type === 'tsumo' ? '（自摸三家都付）' : '（放槍的人付）'}${extra}；你 ${r.pay[g.you] >= 0 ? '+' : ''}${r.pay[g.you]}</span>`;
+    }
+    if (g.inMatch && match) {
+      const keep = r.type === 'draw' || r.winner === 0;
+      const note = document.createElement('div'); note.className = 'g-result-next muted';
+      note.textContent = match.done ? '四圈打完了！' : keep ? `${r.type === 'draw' ? '流局' : '莊家胡牌'}，${PLAYER[g.mDealer]}連莊。` : `換${PLAYER[match.dealer]}當莊。`;
+      msg.appendChild(note);
+      p.appendChild(msg);
+      if (match.done) { p.appendChild(finalBoard()); p.appendChild(button('🏆 再打四圈', () => startMatch(), 'hot')); }
+      else p.appendChild(button(`下一局：${handLabel(match)} ▶`, () => newGame(null, true), 'hot'));
+      return;
     }
     p.append(msg, button('再來一局', () => newGame(null)));
     return;
@@ -266,6 +295,7 @@ function renderPrompt() {
 export function render() {
   if (!g) return;
   $('#g-info').textContent = `你是${SEAT_NAMES[g.you]}家${g.you === 0 ? '（莊）' : ''}${g.flowersOn ? '・有花' : ''}`;
+  renderMatch();
   $('#g-wall').textContent = `牌山剩 ${liveLeft(g)} 張`;
   $('#g-undo').disabled = !history.length;
   const tb = $('#g-table');
@@ -278,4 +308,106 @@ export function render() {
   renderPrompt();
   $('#g-log').textContent = g.log.slice(-3).join('　·　');
   if (hooks.state.mode === 'game') $('#hand-hint').textContent = handHint();
+}
+
+// ------------------------------------------------------------------ 打四圈
+// 四個人坐固定位子：0 你、1 下家、2 對家、3 上家。莊家輪流當，誰當莊誰就是東家。
+// 莊家胡牌或流局就連莊；閒家胡就換下家當莊。莊家換滿四次換一圈（東→南→西→北），北風圈打完就結束。
+// 這局要等「結束」才記分；按上一步退回去，分數也會還原。
+const MATCH_KEY = 'mj_match';
+const PLAYER = ['你', '下家', '對家', '上家'];
+let match = loadMatch();
+function loadMatch() {
+  try { const m = JSON.parse(localStorage.getItem(MATCH_KEY) || 'null'); return m && Array.isArray(m.scores) ? m : null; } catch { return null; }
+}
+function saveMatch() { if (match) localStorage.setItem(MATCH_KEY, JSON.stringify(match)); else localStorage.removeItem(MATCH_KEY); }
+const roundOf = (m) => Math.min(3, Math.floor(m.passes / 4));
+const handLabel = (m) => `${SEAT_NAMES[roundOf(m)]}風圈 第 ${m.passes % 4 + 1} 局` + (m.renchan ? `・連 ${m.renchan}` : '');
+const playerOf = (s) => (s + g.mDealer) % 4;      // 座位（東＝莊）→ 玩家
+
+function startMatch() {
+  const s = hooks.settings;
+  const dealer = Math.floor(Math.random() * 4);    // 擲骰決定誰先當莊
+  match = { dealer, passes: 0, renchan: 0, scores: [0, 0, 0, 0], hands: [], done: false, base: +s.base, flowers: !!s.flowers, prev: null };
+  saveMatch();
+  hooks.toast(`開始打四圈：擲骰由${PLAYER[dealer]}先當莊`);
+  newGame(null, true);
+}
+
+function onMatchButton() {
+  if (match && !match.done) {
+    if (!g?.inMatch) return newGame(null, true);              // 繼續上次沒打完的四圈
+    if (!confirm('重新開始打四圈？目前的累計分數會清掉。')) return;
+  }
+  startMatch();
+}
+
+/** 這局結束就記進四圈分數（只記一次） */
+function commitHand() {
+  if (!g || !g.inMatch || g.phase !== 'over' || g.committed || !match || match.done) return;
+  match.prev = null;
+  match.prev = JSON.stringify(match);
+  const r = g.result, delta = [0, 0, 0, 0];
+  if (r.pay) for (let s = 0; s < 4; s++) delta[playerOf(s)] += r.pay[s];
+  for (let p = 0; p < 4; p++) match.scores[p] += delta[p];
+  const text = r.type === 'draw' ? '流局'
+    : `${PLAYER[playerOf(r.winner)]}${r.type === 'tsumo' ? '自摸' : `胡${PLAYER[playerOf(r.from)]}`} ${r.tai} 台`;
+  match.hands.push({ label: g.mLabel, dealer: g.mDealer, text, delta });
+  if (r.type === 'draw' || r.winner === 0) match.renchan++;
+  else { match.renchan = 0; match.dealer = (match.dealer + 1) % 4; match.passes++; }
+  if (match.passes >= 16) match.done = true;
+  g.committed = true;
+  saveMatch();
+}
+
+const fmt = (n) => (n > 0 ? '+' : '') + n;
+
+/** 牌桌上方的計分板 */
+function renderMatch() {
+  const box = $('#g-match'), btn = $('#g-match-btn');
+  btn.textContent = match && !match.done ? (g.inMatch ? '🏆 重開四圈' : '🏆 繼續四圈') : '🏆 打四圈';
+  if (!g.inMatch || !match) { box.hidden = true; return; }
+  box.hidden = false; box.textContent = '';
+  const head = el('div', 'gm-head');
+  head.append(el('b', null, g.mLabel), el('span', 'muted', `第 ${match.hands.length + (g.committed ? 0 : 1)} 手・莊：${PLAYER[g.mDealer]}`));
+  box.appendChild(head);
+  const row = el('div', 'gm-scores');
+  const last = g.committed ? match.hands[match.hands.length - 1]?.delta : null;
+  for (let p = 0; p < 4; p++) {
+    const seat = (p - g.mDealer + 4) % 4;
+    const c = el('div', 'gm-p' + (p === 0 ? ' me' : '') + (seat === 0 ? ' dealer' : ''));
+    c.append(el('span', 'gm-name', `${PLAYER[p]}・${SEAT_NAMES[seat]}`), el('b', 'gm-score ' + (match.scores[p] > 0 ? 'plus' : match.scores[p] < 0 ? 'minus' : ''), fmt(match.scores[p])));
+    if (last && last[p]) c.appendChild(el('small', 'gm-delta ' + (last[p] > 0 ? 'plus' : 'minus'), `本局 ${fmt(last[p])}`));
+    row.appendChild(c);
+  }
+  box.appendChild(row);
+  if (match.hands.length) {
+    const d = el('details', 'gm-log');
+    d.appendChild(el('summary', null, `每局紀錄（${match.hands.length}）`));
+    const ol = el('ol');
+    for (const h of match.hands.slice().reverse()) {
+      const li = el('li');
+      li.append(el('span', 'gm-l', h.label), el('span', null, h.text), el('span', 'gm-d ' + (h.delta[0] > 0 ? 'plus' : h.delta[0] < 0 ? 'minus' : ''), `你 ${fmt(h.delta[0])}`));
+      ol.appendChild(li);
+    }
+    d.appendChild(ol);
+    box.appendChild(d);
+  }
+}
+
+/** 四圈結束：名次 */
+function finalBoard() {
+  const box = el('div', 'gm-final');
+  box.appendChild(el('b', null, '最終名次'));
+  const order = [0, 1, 2, 3].sort((a, b) => match.scores[b] - match.scores[a]);
+  const ol = el('ol');
+  order.forEach((p) => {
+    const li = el('li', p === 0 ? 'me' : '');
+    li.append(el('span', null, PLAYER[p]), el('b', match.scores[p] > 0 ? 'plus' : match.scores[p] < 0 ? 'minus' : '', fmt(match.scores[p]) + ' 台'));
+    ol.appendChild(li);
+  });
+  box.appendChild(ol);
+  const rank = order.indexOf(0) + 1;
+  box.appendChild(el('p', 'muted', `你第 ${rank} 名，共打了 ${match.hands.length} 手。` + (rank === 1 ? '恭喜！' : '')));
+  return box;
 }

@@ -4,10 +4,12 @@
 // 牌 0–33 一般牌，34–41 花牌（春夏秋冬梅蘭竹菊，開啟花牌時才有）。
 // 遊戲狀態是純資料（可 JSON 複製），方便「上一步」與背景模擬。
 //
-// 簡化：不做搶槓、過水、七搶一、連莊；AI 不暗槓／加槓（明槓也不做，改用碰）。
-import { shanten, tileName } from './engine.js?v=7';
-import { scoreWin } from './scoring.js?v=7';
-import { mulberry32 } from './sim.js?v=7';
+// 連莊：renchan＝莊家連了幾莊。莊家胡＝台數多「連N拉N」2N 台；閒家胡而莊家付錢＝莊家多付 莊家1台＋2N 台。
+// 輪莊與圈數由對局層（game.js 打四圈）管理。
+// 簡化：不做搶槓、過水、七搶一；AI 不暗槓／加槓（明槓也不做，改用碰）。
+import { shanten, tileName } from './engine.js?v=8';
+import { scoreWin } from './scoring.js?v=8';
+import { mulberry32 } from './sim.js?v=8';
 
 export const SEAT_NAMES = ['東', '南', '西', '北'];
 const DEAD_DEFAULT = 16;          // 台麻留 16 張不摸（海底）
@@ -28,7 +30,7 @@ function emptySeat() {
 /**
  * @param {object} opt
  *  flowers: 是否使用花牌；you: 你的座位；roundWind；seed；
- *  defense: AI 是否防守；level: 'strong' | 'fast'；base: 底（台）
+ *  renchan: 莊家連莊數（0＝沒連）；defense: AI 是否防守；level: 'strong' | 'fast'；base: 底（台）
  *  from: { hand:number[], melds:number[][], seen:number[] }（用目前手牌開局；省略＝隨機新局）
  *  youAI: 你也交給 AI（背景模擬用）
  */
@@ -37,6 +39,7 @@ export function createGame(opt) {
   const g = {
     flowersOn: !!opt.flowers, you: opt.you ?? 0, roundWind: opt.roundWind ?? 0,
     defense: opt.defense !== false, level: opt.level || 'strong', base: opt.base ?? 5, youAI: !!opt.youAI,
+    renchan: opt.renchan | 0,
     seats: [emptySeat(), emptySeat(), emptySeat(), emptySeat()],
     wall: [], head: 0, tail: 0, dead: DEAD_DEFAULT,
     turn: 0, phase: 'draw', drawn: null, lastDiscard: null, afterKong: false,
@@ -390,16 +393,19 @@ function settle(g, s, win, tsumo, from) {
   const st = g.seats[s];
   if (!tsumo) { claimTile(g); st.hand[win]++; }
   const rules = {
-    roundWind: g.roundWind, seatWind: s, dealer: s === 0, flowers: g.flowersOn ? st.flowers : [],
+    roundWind: g.roundWind, seatWind: s, dealer: s === 0, renchan: s === 0 ? (g.renchan | 0) : 0, flowers: g.flowersOn ? st.flowers : [],
     ctx: { rinshan: tsumo && g.afterKong, haitei: tsumo && liveLeft(g) === 0, houtei: !tsumo && liveLeft(g) === 0 },
   };
   const sc = scoreWin(st.hand, st.melds, win, tsumo, rules);
   const tai = sc ? sc.tai : 0;
   const unit = g.base + tai;
+  // 閒家胡、莊家付錢：莊家多付「莊家 1 台＋連N拉N」
+  const dealerExtra = s !== 0 ? 1 + 2 * (g.renchan | 0) : 0;
+  const owe = (o) => unit + (o === 0 ? dealerExtra : 0);
   const pay = [0, 0, 0, 0];
-  if (tsumo) { for (let o = 0; o < 4; o++) if (o !== s) { pay[o] -= unit; pay[s] += unit; } }
-  else { pay[from] -= unit; pay[s] += unit; }
-  g.result = { type: tsumo ? 'tsumo' : 'ron', winner: s, from, win, score: sc, tai, pay };
+  if (tsumo) { for (let o = 0; o < 4; o++) if (o !== s) { const a = owe(o); pay[o] -= a; pay[s] += a; } }
+  else { const a = owe(from); pay[from] -= a; pay[s] += a; }
+  g.result = { type: tsumo ? 'tsumo' : 'ron', winner: s, from, win, score: sc, tai, pay, dealerExtra: (tsumo || from === 0) ? dealerExtra : 0 };
   g.phase = 'over'; g.offer = null;
   g.log.push(`${who(g, s)}${tsumo ? '自摸' : `胡 ${who(g, from)}打的`} ${tileName(win)}，${tai} 台`);
 }
