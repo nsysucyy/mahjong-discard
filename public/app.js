@@ -3,15 +3,18 @@ import { analyze } from './analyze.js?v=8';
 import { DEFAULT_RULES, WIND_NAMES } from './scoring.js?v=8';
 import * as game from './game.js?v=8';
 import { tileEl } from './tiles.js?v=8';
+import * as real from './reality.js?v=8';
 
 // ------------------------------------------------------------------ 狀態
 const state = {
   hand: [],          // 牌 id，依加入順序（最後一張視為摸進的牌）
   melds: [],         // [[id,id,id], ...]
   meldDraft: [],     // 副露輸入中的未完成組
-  seen: [],          // 已見牌
-  target: 'hand',    // 調色盤點擊加到哪裡
-  mode: 'game',      // game（對局）| setup（自訂牌局：輸入手牌、看分析）
+  seen: [],          // 其他已見牌（舊分享連結的「場上牌」）
+  opp: [real.emptyOpp(), real.emptyOpp(), real.emptyOpp()],   // 現實模式：0 下家、1 對家、2 上家
+  oppSub: 'river',   // 對手輸入：river 打出的牌｜meld 吃碰的牌
+  target: 'hand',    // 調色盤點擊加到哪裡：hand｜meld｜opp0–opp2
+  mode: 'game',      // game（對局）| setup（現實模式：照實際牌桌輸入、看建議）
 };
 const stats = JSON.parse(localStorage.getItem('mj_quiz_stats') || '{"n":0,"ok":0,"streak":0,"best":0}');
 // 規則與模擬設定（存在瀏覽器）
@@ -36,8 +39,12 @@ function usedCounts() {
   for (const g of state.melds) for (const id of g) c[id]++;
   for (const id of state.meldDraft) c[id]++;
   for (const id of state.seen) c[id]++;
+  for (const id of real.oppTiles(state.opp)) c[id]++;
   return c;
 }
+const oppIdx = () => (/^opp\d$/.test(state.target) ? +state.target[3] : -1);
+const isMeld = (g) => g.length >= 3 && ((g[0] === g[1] && g[1] === g[2] && (g.length === 3 || g[3] === g[0]))
+  || (g.length === 3 && g[0] < 27 && Math.floor(g[0] / 9) === Math.floor(g[2] / 9) && g[1] === g[0] + 1 && g[2] === g[0] + 2));
 const baseSize = () => 16 - 3 * state.melds.length;
 
 // ------------------------------------------------------------------ Worker（不支援時退回主執行緒）
@@ -53,6 +60,7 @@ function seenCounts() {
   const c = new Array(34).fill(0);
   for (const g of state.melds) for (const id of g) c[id]++;
   for (const id of state.seen) c[id]++;
+  if (state.mode === 'setup') for (const id of real.oppTiles(state.opp)) c[id]++;
   return c;
 }
 
@@ -143,6 +151,16 @@ function renderHand() {
   });
   fitHand();
   if (state.mode === 'game') { game.decorateHand(items); $('#hand-hint').textContent = game.handHint(); }
+  else if (state.mode === 'setup' && real.hasOppInfo(state.opp)) {
+    const dz = real.dangerFn(state);
+    for (const { el, id } of items) {
+      const d = dz(id).total;
+      const dot = document.createElement('i');
+      dot.className = 'danger ' + real.dangerClass(d);
+      dot.title = `放槍危險度約 ${(d * 100).toFixed(0)}%`;
+      el.appendChild(dot);
+    }
+  }
   $('#hand-count').textContent = `${state.hand.length} / ${b + 1} 張` + (state.melds.length ? `（副露 ${state.melds.length} 組）` : '');
 
   const mRow = $('#melds-row'), mEl = $('#melds');
@@ -169,6 +187,38 @@ function renderHand() {
     el.addEventListener('click', () => { state.seen.splice(state.seen.indexOf(id), 1); changed(); });
     sEl.appendChild(el);
   });
+}
+
+/** 現實模式：三家輸入的牌（點一下移除） */
+function renderOpps() {
+  const box = $('#rl-opps');
+  box.textContent = '';
+  const th = real.threats(state.opp);
+  for (const i of real.OPP_ORDER) {
+    const o = state.opp[i];
+    const card = document.createElement('div');
+    card.className = 'rl-opp' + (state.target === 'opp' + i ? ' on' : '');
+    const head = document.createElement('button');
+    head.className = 'rl-opp-head';
+    head.innerHTML = `<b>${real.OPP_NAMES[i]}</b><span class="rl-th ${real.dangerClass(th[i] * 0.55)}">${o.tenpai ? '聽了' : `聽牌程度 ${(th[i] * 100).toFixed(0)}%`}</span>`;
+    head.addEventListener('click', () => document.querySelector(`.target[data-target="opp${i}"]`).click());
+    card.appendChild(head);
+    const row = document.createElement('div'); row.className = 'rl-tiles';
+    if (!o.river.length && !o.melds.length && !o.draft.length) row.appendChild(Object.assign(document.createElement('span'), { className: 'muted', textContent: '還沒輸入打出的牌' }));
+    o.river.forEach((id, k) => {
+      const t = tileEl(id, { size: 'xs', tag: 'button', title: '點一下移除' });
+      t.addEventListener('click', () => { o.river.splice(k, 1); changed(); });
+      row.appendChild(t);
+    });
+    [...o.melds, ...(o.draft.length ? [o.draft] : [])].forEach((m, k) => {
+      const grp = document.createElement('button'); grp.className = 'group rl-meld'; grp.title = '點一下移除這組';
+      m.forEach(id => grp.appendChild(tileEl(id, { size: 'xs' })));
+      grp.addEventListener('click', () => { if (k < o.melds.length) o.melds.splice(k, 1); else o.draft = []; changed(); });
+      row.appendChild(grp);
+    });
+    card.appendChild(row);
+    box.appendChild(card);
+  }
 }
 
 function renderPalette() {
@@ -246,6 +296,9 @@ function renderDiscards(res) {
     sum.append(` ${tileName(top.discard)}${ties.length ? `（與 ${ties.join('、')} 同分）` : ''}，${top.shanten === 0 ? `聽 ${top.kinds} 種 ${top.total} 張` : `有效進張 ${top.kinds} 種 ${top.total} 張`}。`);
   }
   ol.hidden = false;
+  // 現實模式：輸入了別家的牌，就把放槍危險度一起算進建議
+  const dz = state.mode === 'setup' && res.shanten >= 0 && real.hasOppInfo(state.opp) ? real.dangerFn(state) : null;
+  if (dz) sum.appendChild(adviceBox(res.rows, dz));
 
   let rank = 0, prev = null;
   res.rows.forEach((r, i) => {
@@ -273,10 +326,49 @@ function renderDiscards(res) {
     li.append(rk, t, st);
     const spacer = document.createElement('span');
     li.append(spacer, document.createElement('span'), bar);
+    if (dz) {
+      const d = dz(r.discard).total;
+      const ch = document.createElement('span'); ch.className = 'dz ' + real.dangerClass(d);
+      ch.textContent = real.dangerWord(d);
+      ch.title = '放槍危險度指數 ' + (d * 100).toFixed(0) + '（三家：' + [2, 1, 0].map(i => `${real.OPP_NAMES[i]} ${(dz(r.discard).by[i] * 100).toFixed(0)}`).join('、') + '）';
+      st.append(ch);
+    }
     if (r.tiles.length) li.appendChild(effTiles(r.tiles));
     if (r.tai?.length) li.appendChild(taiLine(r.tai));
     ol.appendChild(li);
   });
+}
+
+/** 綜合建議（牌效＋放槍危險度） */
+function adviceBox(rows, dz) {
+  const th = real.threats(state.opp);
+  const maxT = Math.max(...th);
+  const a = real.advise(rows, (id) => dz(id), maxT);
+  const box = document.createElement('div');
+  box.className = 'rl-advice ' + a.kind;
+  const tag = { attack: '進攻', push: '硬攻', balance: '平衡', fold: '防守' }[a.kind];
+  const head = document.createElement('div'); head.className = 'rl-adv-head';
+  head.append(Object.assign(document.createElement('span'), { className: 'rl-kind', textContent: tag }), '建議打 ');
+  head.appendChild(tileEl(a.pick.discard, { size: 'sm' }));
+  head.append(Object.assign(document.createElement('b'), { textContent: tileName(a.pick.discard) }));
+  box.appendChild(head);
+  const p = document.createElement('p');
+  const pct = (x) => real.dangerWord(x);
+  const eff = (r) => `${shTxt(r.shanten)}、${r.shanten === 0 ? '聽' : '進張'} ${r.total} 張`;
+  const who = [2, 1, 0].filter(i => th[i] >= 0.45).map(i => real.OPP_NAMES[i]);
+  const threatTxt = who.length ? `${who.join('、')}看起來快聽了。` : '三家看起來都還沒聽。';
+  const T = (id) => tileName(id);
+  if (a.kind === 'attack') p.textContent = `${threatTxt}牌效第一的這張${pct(a.dTop)}，照牌效打就好（${eff(a.pick)}）。`;
+  else if (a.kind === 'push') p.textContent = `${threatTxt}這張${pct(a.dTop)}，但換別張牌效掉太多，值得賭一把（${eff(a.pick)}）。`;
+  else if (a.kind === 'balance') p.textContent = a.pick.total >= a.top.total
+    ? `${threatTxt}${T(a.pick.discard)} 和 ${T(a.top.discard)} 牌效一樣（${eff(a.pick)}），但 ${T(a.top.discard)} ${pct(a.dTop)}、${T(a.pick.discard)} ${pct(a.dPick)}，當然打安全的。`
+    : `${threatTxt}牌效第一是 ${T(a.top.discard)}（${pct(a.dTop)}）；改打 ${T(a.pick.discard)}（${pct(a.dPick)}）進張少一點（${a.pick.total} 對 ${a.top.total} 張），比較划算。`;
+  else p.textContent = `${threatTxt}你還有 ${shTxt(a.top.shanten)}，硬攻打 ${T(a.top.discard)}（${pct(a.dTop)}）不划算；建議先打 ${T(a.pick.discard)}（${pct(a.dPick)}），退一步保命。`;
+  box.appendChild(p);
+  const note = document.createElement('p'); note.className = 'muted';
+  note.textContent = '危險度是用現物、筋、壁、字牌見張和各家吃碰數估的，不是讀牌；想看整局期望台數，開「模擬打完整局」。';
+  box.appendChild(note);
+  return box;
 }
 
 function renderWait(res) {
@@ -325,10 +417,22 @@ function addTile(id) {
     state.meldDraft.push(id);
     if (state.meldDraft.length === 3) {
       const g = state.meldDraft.slice().sort((a, b) => a - b);
-      const ok = (g[0] === g[1] && g[1] === g[2]) || (g[0] < 27 && Math.floor(g[0] / 9) === Math.floor(g[2] / 9) && g[1] === g[0] + 1 && g[2] === g[0] + 2);
-      if (!ok) { state.meldDraft = []; return changed(), toast('副露需為順子或刻子（槓請用代碼輸入 4 張）'); }
+      if (!isMeld(g)) { state.meldDraft = []; return changed(), toast('副露需為順子或刻子（槓請用代碼輸入 4 張）'); }
       state.melds.push(g); state.meldDraft = [];
       while (state.hand.length > baseSize() + 1) state.hand.pop();
+    }
+  } else if (oppIdx() >= 0) {
+    const o = state.opp[oppIdx()];
+    if (state.oppSub === 'river') o.river.push(id);
+    else {
+      if (o.melds.length >= 5) return toast('最多 5 組吃碰');
+      o.draft.push(id);
+      if (o.draft.length === 3) {
+        const g = o.draft.slice().sort((a, b) => a - b);
+        o.draft = [];
+        if (!isMeld(g)) return changed(), toast('吃碰需為順子或刻子（槓請用代碼輸入 4 張）');
+        o.melds.push(g);
+      }
     }
   } else {
     state.seen.push(id);
@@ -345,6 +449,7 @@ function onHandClick(id, i, order) {
 
 function changed() {
   renderPalette();
+  if (state.mode === 'setup') renderOpps();
   syncCode();
   updateHash();
   compute();
@@ -355,18 +460,27 @@ function syncCode() {
   if (document.activeElement === el) return;
   if (state.target === 'hand') el.value = formatTiles(state.hand);
   else if (state.target === 'meld') el.value = state.melds.map(g => formatTiles(g)).join(' ');
-  else el.value = formatTiles(state.seen);
+  else if (oppIdx() >= 0) {
+    const o = state.opp[oppIdx()];
+    el.value = state.oppSub === 'river' ? formatTiles(o.river) : o.melds.map(g => formatTiles(g)).join(' ');
+  } else el.value = formatTiles(state.seen);
+  const ph = { hand: '代碼：123m456p789s1122z', meld: '吃碰：123m 555z（空白分組）' };
+  el.placeholder = ph[state.target] || (state.oppSub === 'river' ? `${real.OPP_NAMES[oppIdx()]}打出的牌：19m4p7z…` : `${real.OPP_NAMES[oppIdx()]}的吃碰：123m 555z`);
 }
 
 function applyCode() {
   const raw = $('#code').value.trim();
   try {
-    if (state.target === 'meld') {
+    const oi = oppIdx();
+    if (state.target === 'meld' || (oi >= 0 && state.oppSub === 'meld')) {
       const groups = raw ? raw.split(/\s+/).map(parseTiles) : [];
-      for (const g of groups) if (g.length < 3 || g.length > 4) throw new Error('每組副露需 3 或 4 張');
-      if (groups.length > 5) throw new Error('最多 5 組副露');
-      state.melds = groups.map(g => g.sort((a, b) => a - b));
-      state.meldDraft = [];
+      for (const g of groups) if (g.length < 3 || g.length > 4) throw new Error('每組吃碰需 3 或 4 張');
+      if (groups.length > 5) throw new Error('最多 5 組吃碰');
+      const sorted = groups.map(g => g.sort((a, b) => a - b));
+      if (oi >= 0) { state.opp[oi].melds = sorted; state.opp[oi].draft = []; }
+      else { state.melds = sorted; state.meldDraft = []; }
+    } else if (oi >= 0) {
+      state.opp[oi].river = parseTiles(raw);
     } else {
       const ids = parseTiles(raw);
       if (state.target === 'hand') {
@@ -382,6 +496,12 @@ function applyCode() {
   } catch (err) { toast(err.message); }
 }
 
+function syncSub() {
+  const oi = oppIdx();
+  $('#rl-sub').hidden = oi < 0;
+  if (oi >= 0) $('#rl-tenpai').checked = state.opp[oi].tenpai;
+}
+
 // ------------------------------------------------------------------ 網址分享
 function updateHash() {
   if (state.mode !== 'setup') return;
@@ -389,6 +509,11 @@ function updateHash() {
   if (state.hand.length) p.set('h', state.hand.map(id => formatTiles([id])).join(''));
   if (state.melds.length) p.set('f', state.melds.map(g => formatTiles(g)).join('_'));
   if (state.seen.length) p.set('v', formatTiles(state.seen));
+  state.opp.forEach((o, i) => {
+    if (o.river.length) p.set('a' + i, o.river.map(id => formatTiles([id])).join(''));
+    if (o.melds.length) p.set('b' + i, o.melds.map(g => formatTiles(g)).join('_'));
+  });
+  if (state.opp.some(o => o.tenpai)) p.set('t', state.opp.map(o => (o.tenpai ? 1 : 0)).join(''));
   history.replaceState(null, '', p.toString() ? '#' + p.toString() : location.pathname);
 }
 
@@ -398,6 +523,11 @@ function loadHash() {
     if (p.get('f')) state.melds = p.get('f').split('_').map(parseTiles);
     if (p.get('h')) state.hand = parseTiles(p.get('h'));
     if (p.get('v')) state.seen = parseTiles(p.get('v'));
+    state.opp.forEach((o, i) => {
+      if (p.get('a' + i)) o.river = parseTiles(p.get('a' + i));
+      if (p.get('b' + i)) o.melds = p.get('b' + i).split('_').map(parseTiles);
+      o.tenpai = (p.get('t') || '')[i] === '1';
+    });
   } catch { /* 忽略錯誤的網址 */ }
 }
 
@@ -531,18 +661,19 @@ function setMode(mode) {
   $('#game-card').hidden = mode !== 'game';
   $('#input-card').hidden = mode !== 'setup';
   document.body.classList.toggle('in-game', mode === 'game');
-  $('#hand-title').textContent = mode === 'game' ? '你的手牌' : '自訂手牌';
-  $('#hand-hint').textContent = mode === 'setup' ? '點下方牌面加入手牌；點手牌可移除。最右邊隔開的是摸進的牌。' : '';
+  $('#hand-title').textContent = mode === 'game' ? '你的手牌' : '我的手牌';
+  $('#hand-hint').textContent = mode === 'setup' ? '點下方牌面加入手牌；點手牌可移除。最右邊隔開的是摸進的牌。圓點是放槍危險度（輸入別家打的牌後才有）。' : '';
   $('#g-feedback').textContent = '';
   if (mode === 'game') game.enterGame();
   else {
-    if (setupSaved) { state.hand = setupSaved.hand; state.melds = setupSaved.melds; state.seen = setupSaved.seen; }
+    if (setupSaved) { state.hand = setupSaved.hand; state.melds = setupSaved.melds; state.seen = setupSaved.seen; state.opp = setupSaved.opp; }
     state.meldDraft = [];
     changed();
   }
 }
 let setupSaved = null;
-const snapSetup = () => ({ hand: state.hand.slice(), melds: state.melds.map(m => m.slice()), seen: state.seen.slice() });
+const snapSetup = () => ({ hand: state.hand.slice(), melds: state.melds.map(m => m.slice()), seen: state.seen.slice(),
+  opp: state.opp.map(o => ({ river: o.river.slice(), melds: o.melds.map(m => m.slice()), draft: [], tenpai: o.tenpai })) });
 
 // ------------------------------------------------------------------ 胡牌率模擬
 let simWorker = null, simSeq = 0;
@@ -581,7 +712,7 @@ function maybeStartSim() {
   simWorker.postMessage({
     reqId: myId, cands, seed: 20261219, target: 300, budgetMs: 9000,
     game: gameJSON,
-    from: { hand: state.hand.slice(), melds: state.melds.map(g => g.slice()), seen: state.seen.slice() },
+    from: { hand: state.hand.slice(), melds: state.melds.map(g => g.slice()), seen: state.seen.slice(), opp: snapSetup().opp },
     opts: { you: +settings.seatWind, roundWind: +settings.roundWind, flowers: !!settings.flowers, base: +settings.base, defense: settings.aiDefense !== false },
   });
 }
@@ -637,7 +768,7 @@ function bindSettings() {
 document.querySelectorAll('.target').forEach(b => b.addEventListener('click', () => {
   state.target = b.dataset.target;
   document.querySelectorAll('.target').forEach(x => x.classList.toggle('active', x === b));
-  $('#code').placeholder = { hand: '代碼：123m456p789s1122z', meld: '副露：123m 555z（空白分組）', seen: '場上牌：19m19p19s1234567z' }[state.target];
+  syncSub();
   syncCode();
 }));
 document.querySelectorAll('.hint-btn').forEach(b => b.addEventListener('click', () => {
@@ -654,14 +785,32 @@ $('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preve
 $('#clear').addEventListener('click', () => {
   if (state.target === 'hand') state.hand = [];
   else if (state.target === 'meld') { state.melds = []; state.meldDraft = []; }
-  else state.seen = [];
+  else if (oppIdx() >= 0) { const o = state.opp[oppIdx()]; if (state.oppSub === 'river') o.river = []; else { o.melds = []; o.draft = []; } }
+  changed();
+});
+$('#clear-all').addEventListener('click', () => {
+  state.hand = []; state.melds = []; state.meldDraft = []; state.seen = [];
+  state.opp = [real.emptyOpp(), real.emptyOpp(), real.emptyOpp()];
   changed();
 });
 $('#random').addEventListener('click', () => {
-  state.melds = []; state.meldDraft = []; state.seen = [];
-  state.hand = quizHand() || [];
+  state.melds = []; state.meldDraft = []; state.hand = [];
+  const used = usedCounts();
+  // 抽一手不和別家已輸入的牌衝突的手牌
+  for (let i = 0; i < 60; i++) {
+    const h = quizHand() || [];
+    const c = used.slice(); h.forEach(id => c[id]++);
+    if (h.length && c.every(x => x <= 4)) { state.hand = h; break; }
+  }
+  if (!state.hand.length) toast('別家的牌太多，抽不到不衝突的手牌');
   changed();
 });
+document.querySelectorAll('.rl-subbtn').forEach(b => b.addEventListener('click', () => {
+  state.oppSub = b.dataset.sub;
+  document.querySelectorAll('.rl-subbtn').forEach(x => x.classList.toggle('active', x === b));
+  syncCode();
+}));
+$('#rl-tenpai').addEventListener('change', () => { if (oppIdx() >= 0) { state.opp[oppIdx()].tenpai = $('#rl-tenpai').checked; changed(); } });
 $('#share').addEventListener('click', async () => {
   updateHash();
   const url = location.href;

@@ -7,7 +7,7 @@
 <title>台麻何切 · 和 AI 對局，提示可開關</title>
 <meta name="description" content="台灣麻將 16 張何切計算機：向聽數、有效進張、二階改良、聽牌台數，並用模擬估計每種打法的胡牌率與期望台數。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 54'><rect x='1' y='1' width='38' height='52' rx='6' fill='%23fbf8ef'/><text x='20' y='37' text-anchor='middle' font-size='26' font-weight='800' fill='%23c0392b'>中</text></svg>">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3426593468399593"
      crossorigin="anonymous"></script>
 </head>
@@ -40,33 +40,50 @@
     <div id="g-feedback" class="quiz-feedback g-feedback"></div>
   </section>
 
-  <!-- 輸入區 -->
+  <!-- 現實模式：照實際牌桌輸入 -->
   <section class="card input-card" id="input-card" hidden>
-    <div class="result-head"><h2>✏️ 自訂牌局</h2><span class="muted">輸入手牌、副露、場上牌，看分析或直接開局</span></div>
-    <div class="target-tabs" role="tablist">
-      <button class="target active" data-target="hand">手牌</button>
-      <button class="target" data-target="meld">副露</button>
-      <button class="target" data-target="seen">場上牌</button>
+    <div class="result-head"><h2>🀄 現實模式</h2><span class="muted">照實際牌桌輸入，告訴你該打哪張</span></div>
+    <ol class="rl-steps">
+      <li><b>我的手牌</b>：點下面的牌加進去，<b>剛摸進的那張最後點</b>（17 張才會告訴你打哪張）。</li>
+      <li>切到<b>上家／對家／下家</b>，點他們<b>打出來的牌</b>；有吃碰就切「吃碰」輸入，看起來聽了就勾「聽了」。</li>
+      <li>看下面「分析結果」最上面的<b>建議</b>：同時考慮牌效和放槍危險度。</li>
+    </ol>
+    <div class="target-tabs rl-tabs" role="tablist">
+      <button class="target active" data-target="hand">我的手牌</button>
+      <button class="target" data-target="meld">我的吃碰</button>
+      <button class="target" data-target="opp2">上家</button>
+      <button class="target" data-target="opp1">對家</button>
+      <button class="target" data-target="opp0">下家</button>
+    </div>
+    <div id="rl-sub" class="rl-sub" hidden>
+      <div class="rl-seg">
+        <button class="rl-subbtn active" data-sub="river">打出的牌</button>
+        <button class="rl-subbtn" data-sub="meld">吃碰的牌</button>
+      </div>
+      <label class="rl-tenpai"><input type="checkbox" id="rl-tenpai"> 看起來聽了</label>
     </div>
     <div id="palette" class="palette"></div>
+    <div id="rl-opps" class="rl-opps"></div>
     <div class="code-row">
       <input id="code" type="text" inputmode="text" autocomplete="off" spellcheck="false"
              placeholder="代碼：123m456p789s1122z" aria-label="牌代碼">
       <button id="apply" class="btn">套用</button>
     </div>
     <details class="help">
-      <summary>代碼寫法</summary>
+      <summary>代碼寫法與危險度怎麼算</summary>
       <p><b>m</b> 萬、<b>p</b> 筒、<b>s</b> 條、<b>z</b> 字（1–7 = 東南西北中發白）。<br>
-      例：<code>1112345678999m11z</code>。副露用空白分組：<code>123m 555z</code>。<br>
-      <b>場上牌</b>：其他家打出（河裡）的牌，都看得到就算；用來扣掉剩餘張數、估計剩幾巡。</p>
+      例：<code>1112345678999m11z</code>。吃碰用空白分組：<code>123m 555z</code>。</p>
+      <p><b>放槍危險度</b>：看這張是不是那家打過的（現物＝安全）、筋、壁、字牌已經出現幾張，再乘上那家「大概聽了」的程度（吃碰越多、打得越多越高；勾「聽了」就當 90%）。這是經驗估計，不是讀牌。</p>
+      <p><b>建議怎麼來</b>：牌效損失＋放槍風險取最小。離聽牌越遠，防守越重要；已經聽牌時，除非很危險才換牌。</p>
     </details>
     <div class="actions">
-      <button id="random" class="btn ghost">🎲 隨機</button>
-      <button id="clear" class="btn ghost">清空</button>
+      <button id="random" class="btn ghost">🎲 隨機手牌</button>
+      <button id="clear" class="btn ghost">清空這一格</button>
+      <button id="clear-all" class="btn ghost">全部清空</button>
       <button id="share" class="btn ghost">🔗 分享</button>
     </div>
     <div class="actions">
-      <button id="setup-start" class="btn">▶ 用這手牌開局</button>
+      <button id="setup-start" class="btn">▶ 從這裡開打（AI 接手三家）</button>
       <button id="setup-back" class="btn ghost">← 回牌局</button>
     </div>
   </section>
@@ -77,7 +94,7 @@
     <div class="actions g-tools">
       <button id="g-new" class="btn ghost" title="打一局就好（不記分）">🀄 單局</button>
       <button id="g-match-btn" class="btn ghost" title="照規則打東南西北四圈：輪莊、連莊、累計分數">🏆 打四圈</button>
-      <button id="g-custom" class="btn ghost" title="自己輸入手牌、副露、場上牌，看分析或從這手開局">✏️ 自訂</button>
+      <button id="g-custom" class="btn ghost" title="照實際牌桌輸入手牌和別人打的牌，告訴你該打哪張">📝 現實模式</button>
       <button id="g-undo" class="btn ghost">↶ 上一步</button>
       <button id="g-reveal" class="btn ghost">👁 看牌</button>
     </div>

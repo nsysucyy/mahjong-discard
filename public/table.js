@@ -31,7 +31,7 @@ function emptySeat() {
  * @param {object} opt
  *  flowers: 是否使用花牌；you: 你的座位；roundWind；seed；
  *  renchan: 莊家連莊數（0＝沒連）；defense: AI 是否防守；level: 'strong' | 'fast'；base: 底（台）
- *  from: { hand:number[], melds:number[][], seen:number[] }（用目前手牌開局；省略＝隨機新局）
+ *  from: { hand, melds, seen, opp?:[{river, melds}]×3（下家、對家、上家）}（用目前手牌開局；省略＝隨機新局）
  *  youAI: 你也交給 AI（背景模擬用）
  */
 export function createGame(opt) {
@@ -71,19 +71,27 @@ export function createGame(opt) {
   const take = (id) => { const i = pool.indexOf(id); if (i < 0) throw new Error(`${tileName(id)} 超過 4 張`); pool.splice(i, 1); };
   for (const id of f.hand) { take(id); me.hand[id]++; }
   for (const m of f.melds) { for (const id of m) take(id); me.melds.push(toMeld(m, null)); }
-  // 場上牌平均分到三家牌河（看得到的牌）
+  // 三家各自打出／吃碰的牌（現實模式；opp[0] 下家、1 對家、2 上家）
   const others = [1, 2, 3].map(k => (g.you + k) % 4);
+  let shown = f.seen.length;
+  (f.opp || []).forEach((o, i) => {
+    const st = g.seats[others[i]];
+    for (const id of o.river || []) { take(id); st.river.push({ id, claimed: false }); shown++; }
+    for (const m of o.melds || []) { for (const id of m) take(id); st.melds.push(toMeld(m, null)); shown += 3; }
+  });
+  // 其他場上牌平均分到三家牌河（看得到的牌）
   f.seen.forEach((id, i) => { take(id); g.seats[others[i % 3]].river.push({ id, claimed: false }); });
   shuffle(pool, rng);
   // 對手手牌（遇到花牌就放回牌山之後再補）
   for (const s of others) {
     let n = 0;
-    while (n < 16) { const id = pool.shift(); if (id >= 34) { g.seats[s].flowers.push(id); continue; } g.seats[s].hand[id]++; n++; }   // 抽到花就亮出、再抽
+    const size = 16 - 3 * g.seats[s].melds.length;
+    while (n < size) { const id = pool.shift(); if (id >= 34) { g.seats[s].flowers.push(id); continue; } g.seats[s].hand[id]++; n++; }   // 抽到花就亮出、再抽
   }
   g.wall = pool; g.head = 0; g.tail = pool.length;
   // 剩餘可摸張數：台麻整局約 55（無花）／63（有花）張，扣掉已打出的
   const totalLive = g.flowersOn ? 63 : 55;
-  const live = Math.max(8, Math.min(pool.length - DEAD_DEFAULT, totalLive - f.seen.length - 3 * f.melds.length));
+  const live = Math.max(8, Math.min(pool.length - DEAD_DEFAULT, totalLive - shown - 3 * f.melds.length));
   g.dead = pool.length - live;
   const n = f.hand.length, base = 16 - 3 * f.melds.length;
   g.turn = g.you;

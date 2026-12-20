@@ -61,7 +61,8 @@ function newGame(from, inMatch = false) {
     opt.flowers = !!match.flowers; opt.base = match.base;
   }
   try {
-    if (from) opt.from = { hand: from.hand.slice(), melds: from.melds.map(m => m.slice()), seen: from.seen.slice() };
+    if (from) opt.from = { hand: from.hand.slice(), melds: from.melds.map(m => m.slice()), seen: from.seen.slice(),
+      opp: (from.opp || []).map(o => ({ river: o.river.slice(), melds: o.melds.map(m => m.slice()) })) };
     g = createGame(opt);
   } catch (e) { hooks.toast(e.message); return false; }
   if (inMatch) { g.inMatch = true; g.mDealer = match.dealer; g.mLabel = handLabel(match); }

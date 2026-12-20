@@ -399,3 +399,42 @@ body:not(.in-game) #g-prompt { display: none; }
 .set-notes dd p + p { margin-top: 0.3rem; }
 .set-notes .muted { font-size: 0.78rem; }
 @media (max-width: 420px) { .gm-log li { grid-template-columns: 1fr auto; } .gm-log li .gm-l { grid-column: 1 / -1; } }
+
+/* ---------- 現實模式 ---------- */
+.rl-steps { margin: 0.1rem 0 0.7rem 1.25rem; font-size: 0.8rem; line-height: 1.6; color: var(--muted); }
+.rl-steps b { color: var(--text); }
+.rl-tabs { flex-wrap: wrap; }
+.rl-tabs .target { flex: 1 1 0; min-width: 3.6em; padding: 0.45rem 0.2rem; font-size: 0.84rem; }
+.rl-sub { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: -0.1rem 0 0.6rem; flex-wrap: wrap; }
+.rl-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--chip); }
+.rl-subbtn { padding: 0.28rem 0.8rem; border-radius: 999px; font-size: 0.8rem; color: var(--muted); }
+.rl-subbtn.active { background: #2e6253; color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1px var(--accent); }
+.rl-tenpai { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; }
+.rl-tenpai input { width: 1.05rem; height: 1.05rem; accent-color: var(--bad); }
+.rl-opps { display: grid; gap: 0.4rem; margin: 0.7rem 0 0.2rem; }
+.rl-opp { padding: 0.4rem 0.5rem; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--line); }
+.rl-opp.on { border-color: var(--accent); background: rgba(242,193,78,0.06); }
+.rl-opp-head { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.84rem; color: var(--text); text-align: left; }
+.rl-th { font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--chip); color: var(--muted); }
+.rl-th.d1 { color: #e6ec9a; } .rl-th.d2 { color: #f7c08a; } .rl-th.d3 { color: #ffd1ca; background: rgba(255,122,107,0.25); }
+.rl-tiles { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 0.3rem; min-height: 1.6rem; align-items: center; }
+.rl-tiles .muted { font-size: 0.74rem; }
+.rl-meld { display: inline-flex; gap: 1px; margin-left: 6px; padding: 1px 3px; border-radius: 6px; background: rgba(242,193,78,0.14); }
+.dz { font-size: 0.74rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--chip); }
+.dz.d0 { color: var(--good); } .dz.d1 { color: #d9e27a; } .dz.d2 { color: #f2a14e; } .dz.d3 { color: #fff; background: rgba(255,122,107,0.55); }
+.rl-advice { width: 100%; margin-top: 0.6rem; padding: 0.6rem 0.7rem; border-radius: 12px; background: var(--chip); border-left: 4px solid var(--accent); line-height: 1.6; }
+.rl-advice.fold { border-left-color: var(--good); }
+.rl-advice.push { border-left-color: var(--bad); }
+.rl-adv-head { display: flex; align-items: center; gap: 0.4rem; font-size: 0.98rem; }
+.rl-adv-head b { color: var(--accent); font-size: 1.05rem; }
+.rl-kind { font-size: 0.72rem; font-weight: 800; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--accent); color: #1b1b1b; }
+.rl-advice.fold .rl-kind { background: var(--good); }
+.rl-advice.push .rl-kind { background: var(--bad); color: #fff; }
+.rl-advice p { margin-top: 0.3rem; font-size: 0.85rem; }
+.rl-advice p.muted { font-size: 0.74rem; }
+.input-card .actions { flex-wrap: wrap; }
+.input-card .actions .btn { flex: 1 1 auto; padding-left: 0.6rem; padding-right: 0.6rem; }
+.input-card, .rl-opps, .rl-opp { min-width: 0; max-width: 100%; }
+.g-tools { flex-wrap: wrap; }
+.g-tools .btn { flex: 1 1 auto; padding: 0.5rem 0.6rem; }
+@media (max-width: 480px) { .g-tools .btn { font-size: 0.82rem; padding: 0.48rem 0.4rem; } }
