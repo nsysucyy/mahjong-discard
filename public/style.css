@@ -273,3 +273,35 @@ body:not(.in-game) #g-prompt { display: none; }
 .pv li { margin: .3rem 0; }
 .pv a { color: var(--accent); }
 .pv .date { font-size: .82rem; color: var(--muted); }
+
+/* ===== 新手教學 guide.html ===== */
+.gd { max-width: 760px; }
+.gd h1 { font-size: 1.5rem; line-height: 1.4; }
+.gd h2 { scroll-margin-top: 12px; border-top: 1px solid var(--line); padding-top: 1rem; }
+.gd-back { margin: 0 0 .4rem; font-size: .9rem; }
+.gd-lead { color: var(--muted); }
+.gd-toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 1rem 0 .4rem; }
+.gd-toc a { font-size: .84rem; padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); text-decoration: none; color: var(--text) !important; }
+.gd-box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: .8rem 0; }
+.gd-hand { display: flex; flex-wrap: wrap; gap: 2px; line-height: 0; }
+.gd-hand .tile { width: clamp(19px, 5.2vw, 30px); }
+.gd-cap { margin: .5rem 0 0; font-size: .92rem; }
+.gd-try { display: inline-block; margin-top: .3rem; font-size: .88rem; font-weight: 700; text-decoration: none; }
+.gd-tip { background: rgba(242,193,78,.1); border-left: 4px solid var(--accent); border-radius: 0 12px 12px 0; padding: 10px 14px; margin: .9rem 0; font-size: .95rem; }
+.gd-tbl { overflow-x: auto; }
+.gd-tbl table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.gd-tbl th, .gd-tbl td { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
+.gd-tbl td:first-child { color: var(--accent); font-weight: 800; white-space: nowrap; width: 2.5em; }
+.gd-note { font-size: .84rem; color: var(--muted); }
+.gd-steps > li { margin: .6rem 0; }
+.gd-cta { text-align: center; margin: 1.6rem 0 1rem; }
+.gd-cta .btn { display: inline-block; text-decoration: none; color: #1a1300 !important; padding: 10px 26px; }
+.gd .foot { text-align: center; margin-top: 1.2rem; font-size: .84rem; }
+.guide-link { font-size: .78rem; font-weight: 700; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; margin-left: 8px; white-space: nowrap; }
+.gd-steps { padding-left: 1.5em; }
+.top .mode { white-space: nowrap; }
+@media (max-width: 420px) {
+  .guide-link { margin-left: 4px; padding: 1px 7px; }
+  .brand span { margin-left: .25rem; }
+  .top .mode { padding-left: .55rem; padding-right: .55rem; }
+}

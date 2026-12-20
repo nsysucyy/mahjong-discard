@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mahjong.on4g.org/sitemap.xml
