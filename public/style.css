@@ -338,3 +338,27 @@ body:not(.in-game) #g-prompt { display: none; }
   .g-left .g-hand.open, .g-right .g-hand.open { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 1px; }
   .g-left .g-hand.open .tile-xs, .g-right .g-hand.open .tile-xs { width: 17px; }
 }
+
+/* ===== 每日一題 daily.html ===== */
+.dq h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; }
+.dq-date { font-size: .95rem; color: var(--muted); font-weight: 600; }
+.dq-card { margin: .8rem 0; }
+.dq-card h2 { border: 0; padding: 0; margin: 0; font-size: 1rem; }
+.dq .hand .tile:disabled { cursor: default; }
+.dq .hand .tile.picked { transform: translateY(-8px); }
+.dq-verdict { font-size: .98rem; line-height: 1.6; padding: .55rem .75rem; border-radius: 10px; }
+.dq-verdict.ok { background: rgba(90,200,140,.14); border: 1px solid rgba(90,200,140,.45); }
+.dq-verdict.ng { background: rgba(230,90,90,.12); border: 1px solid rgba(230,90,90,.45); }
+.dq-verdict.ok > b:first-child { color: var(--good); }
+.dq-verdict.ng > b:first-child { color: var(--bad); }
+.dq-why { font-size: .92rem; margin: .6rem 0; }
+.dq-more { margin: .6rem 0 0; font-size: .88rem; }
+.dq-stats { text-align: center; font-size: .88rem; color: var(--muted); min-height: 1.2em; }
+.dq-past { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.dq-day { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); text-decoration: none; color: var(--text) !important; font-size: .82rem; }
+.dq-day span { font-size: .74rem; color: var(--muted); }
+.dq-day.on { border-color: var(--accent); }
+.dq-day.ok span { color: var(--good); } .dq-day.ng span { color: var(--bad); }
+.dq .hand button.tile:disabled { opacity: 1; }
+.dq .hand .tile.best::after { content: ""; position: absolute; left: 15%; right: 15%; bottom: -6px; height: 3px; border-radius: 3px; background: var(--accent); }
+.dq .hand .tile.picked.wrong::after { content: ""; position: absolute; left: 15%; right: 15%; bottom: -6px; height: 3px; border-radius: 3px; background: var(--bad); }
