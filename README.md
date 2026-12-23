@@ -1,4 +1,4 @@
-# 台麻何切（mahjong.on4g.org）
+# 台麻何切（mahjong.onlte.com）
 
 台灣麻將 16 張何切計算機：向聽數、有效進張、二階改良、聽牌台數；可以和三家 AI 對局（花牌可開關），並把每種打法「打完整局」模擬，估計胡牌率、放槍率與期望收支。純前端運算（Web Worker）。
 
@@ -73,10 +73,10 @@ python3 serve.py --port 8000   # 或 cd public && python3 -m http.server 8000
 ```
 純靜態網站，也可以直接用 GitHub Pages 發布 `public/`。
 
-## 部署（on4g.org）
+## 部署（onlte.com）
 - NUC：`mahjong.service`（`python3 serve.py`，加上 no-cache 標頭；systemd 低權限帳號執行）
-- Zoraxy：`mahjong.on4g.org` → 內網主機 `:8005`
-- Cloudflare：`mahjong` CNAME → `on4g.org`（橘雲）
+- Zoraxy：`mahjong.onlte.com` → 內網主機 `:8005`
+- Cloudflare：`mahjong` CNAME → `onlte.com`（橘雲）
 
 ## 待做
 - 嚦咕嚦咕等特殊牌型、搶槓、連莊
