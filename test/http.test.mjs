@@ -40,9 +40,9 @@ try {
   assert.equal(r.table.players[1].hand.length >= 16, true); for (const p of [0, 2, 3]) assert.equal(r.table.players[p].hand, null);
   const out = (await call('c', '/api/room?id=' + id)).j.room; assert.ok(out.table.players.every(p => p.hand === null) && out.table.mine === null, '旁觀的人看不到任何手牌');
   // 帳本與轉帳
-  assert.equal((await call('a', '/api/transfer', { to: 2, amt: 100, key: 'abcdefgh1234' })).j.me.bal, -100);
-  assert.equal((await call('a', '/api/transfer', { to: 2, amt: 100, key: 'abcdefgh1234' })).j.me.bal, -100, '重送不會轉兩次');
-  assert.equal((await call('a', '/api/transfer', { to: 2, amt: -100, key: 'abcdefgh1235' })).code, 422);
+  assert.equal((await call('a', '/api/transfer', { to: 2, amt: 100, key: 'a'.repeat(12) })).j.me.bal, -100);
+  assert.equal((await call('a', '/api/transfer', { to: 2, amt: 100, key: 'a'.repeat(12) })).j.me.bal, -100, '重送不會轉兩次');
+  assert.equal((await call('a', '/api/transfer', { to: 2, amt: -100, key: 'b'.repeat(12) })).code, 422);
   assert.equal((await call('b', '/api/ledger')).j.rows[0].amt, 100); assert.equal((await call('c', '/api/ledger')).j.rows.length, 0);
   const seen = JSON.stringify([(await call('b', '/api/people')).j.rows, (await call('b', '/api/board')).j.rows]); assert.ok(!seen.includes('"user"'), '帳號名稱不能給別人看');
   assert.equal((await call('a', '/api/room?id=ZZZZZZ')).code, 422);
