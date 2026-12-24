@@ -32,10 +32,10 @@ function emptySeat() {
  *  flowers: 是否使用花牌；you: 你的座位；roundWind；seed；
  *  renchan: 莊家連莊數（0＝沒連）；defense: AI 是否防守；level: 'strong' | 'fast'；base: 底（台）
  *  from: { hand, melds, seen, opp?:[{river, melds}]×3（下家、對家、上家）}（用目前手牌開局；省略＝隨機新局）
- *  youAI: 你也交給 AI（背景模擬用）
+ *  youAI: 你也交給 AI（背景模擬用）；rng: 自備亂數函式 () => [0,1)
  */
 export function createGame(opt) {
-  const rng = mulberry32((opt.seed >>> 0) || 1);
+  const rng = opt.rng || mulberry32((opt.seed >>> 0) || 1);   // 多人對局由伺服器傳入密碼學亂數，猜不出牌山
   const g = {
     flowersOn: !!opt.flowers, you: opt.you ?? 0, roundWind: opt.roundWind ?? 0,
     defense: opt.defense !== false, level: opt.level || 'strong', base: opt.base ?? 5, youAI: !!opt.youAI,
@@ -105,7 +105,7 @@ export function createGame(opt) {
   return g;
 }
 
-function toMeld(ids, from, concealed = false) {
+export function toMeld(ids, from, concealed = false) {
   const t = [...ids].sort((a, b) => a - b);
   return { tiles: t, type: t.length === 4 ? 'kong' : t[0] === t[2] ? 'pung' : 'chow', from, concealed };
 }
@@ -116,7 +116,7 @@ export const liveLeft = (g) => Math.max(0, g.tail - g.head - g.dead);
 function takeHead(g) { return g.wall[g.head++]; }
 
 /** 摸一張（含補花）。回傳摸到的一般牌；牌摸完回傳 null */
-function drawInto(g, s, fromTail, isTurnDraw = true) {
+export function drawInto(g, s, fromTail, isTurnDraw = true) {
   const st = g.seats[s];
   for (;;) {
     if (fromTail ? g.tail <= g.head : liveLeft(g) <= 0) return null;
@@ -256,7 +256,7 @@ function folding(g, s) {
 
 const isYakuhai = (g, s, t) => t >= 31 || t === 27 + g.roundWind || t === 27 + s;
 
-function aiWantsPon(g, s, t) {
+export function aiWantsPon(g, s, t) {
   const st = g.seats[s], h = st.hand;
   if (h[t] < 2 || st.melds.length >= 5 || folding(g, s)) return false;
   if (isYakuhai(g, s, t)) return true;
@@ -265,7 +265,7 @@ function aiWantsPon(g, s, t) {
   return s1 < s0;
 }
 
-function chiOptions(h, t) {
+export function chiOptions(h, t) {
   if (t >= 27) return [];
   const n = t % 9, out = [];
   if (n >= 2 && h[t - 2] && h[t - 1]) out.push([t - 2, t - 1]);
@@ -274,7 +274,7 @@ function chiOptions(h, t) {
   return out;
 }
 
-function aiChi(g, s, t) {
+export function aiChi(g, s, t) {
   const st = g.seats[s], h = st.hand;
   if (st.melds.length >= 5 || folding(g, s)) return null;
   const s0 = shanten(h, st.melds.length);
@@ -286,7 +286,7 @@ function aiChi(g, s, t) {
   return best;
 }
 
-const canWinWith = (g, s, t) => {
+export const canWinWith = (g, s, t) => {
   const st = g.seats[s];
   st.hand[t]++; const ok = shanten(st.hand, st.melds.length) === -1; st.hand[t]--;
   return ok;
@@ -295,7 +295,7 @@ const canWinWith = (g, s, t) => {
 // ------------------------------------------------------------------ 動作
 const isYou = (g, s) => s === g.you && !g.youAI;
 
-function kongOptions(g, s) {
+export function kongOptions(g, s) {
   const st = g.seats[s], out = [];
   if (st.melds.length >= 5) return out;
   for (let i = 0; i < 34; i++) {
@@ -327,7 +327,7 @@ function doDiscard(g, s, d) {
   g.phase = 'claim';
 }
 
-function claimTile(g) {
+export function claimTile(g) {
   const { seat, id } = g.lastDiscard;
   const r = g.seats[seat].river;
   r[r.length - 1].claimed = true;

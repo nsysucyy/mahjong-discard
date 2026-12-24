@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1f1b">
+<meta name="robots" content="noindex">
+<title>多人牌桌 · 台麻何切</title>
+<meta name="description" content="跟朋友線上打台灣麻將 16 張：自訂底台與豹子倍數，每局自動記帳，還有排行榜。只用點數，沒有金錢價值。">
+<meta property="og:title" content="來打麻將，三缺一！">
+<meta property="og:description" content="點開就能坐下，每局自動記帳。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 54'><rect x='1' y='1' width='38' height='52' rx='6' fill='%23fbf8ef'/><text x='20' y='37' text-anchor='middle' font-size='26' font-weight='800' fill='%23c0392b'>中</text></svg>">
+<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="play.css?v={v}">
+</head>
+<body class="play">
+<header class="top">
+  <div class="brand"><a href="./" class="pl-home">台麻何切</a><span>多人</span></div>
+  <a id="purse" class="purse" href="?go=bank" hidden></a>
+</header>
+<main id="main" class="pl-main"><noscript><section class="card">這一頁需要 JavaScript。</section></noscript></main>
+<nav id="tabs" class="pl-tabs" aria-label="多人牌桌" hidden>
+  <a href="?" data-go="home">牌桌</a><a href="?go=board" data-go="board">排行榜</a><a href="?go=bank" data-go="bank">帳本</a>
+</nav>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="play.js?v={v}"></script>
+</body>
+</html>
