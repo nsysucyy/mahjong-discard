@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node test/dev.mjs [port]：在本機開一份，附假的登入（cookie on4g_sso=u-名字 就是那個人；/as/名字 直接換人）。資料放暫存目錄。
+// node test/dev.mjs [port]：在本機開一份，附假的登入（cookie on4g_sso=u-名字 就是那個人）。資料放暫存目錄。
 // 只給開發和 test/play.browser.js 用。正式機跑的是 server/main.js。
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
