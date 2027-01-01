@@ -23,7 +23,7 @@ try {
     for (const [, rel, u] of links) { const r = await fetch(B + u); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), rel === 'icon' ? 'image/svg+xml' : 'image/png'); }
   }
   for (const p of ['', 'daily.html', 'play', 'guide.html', 'real.html']) {                       // 貼到 LINE 的預覽圖
-    const img = /property="og:image" content="https:\/\/mahjong\.onlte\.com([^"]+)"/.exec(await (await fetch(B + '/' + p)).text()); assert.ok(img, p);
+    const h = await (await fetch(B + '/' + p)).text(), img = /property="og:image" content="https:\/\/mahjong\.onlte\.com([^"]+)"/.exec(h); assert.ok(img, p); assert.equal(h.match(/og:title/g).length, 1, p + ' 分享標題只能有一組');
     const r = await fetch(B + img[1]); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg');
   }
   // 身分
