@@ -22,6 +22,10 @@ try {
     const links = [...(await (await fetch(B + '/' + p)).text()).matchAll(/<link rel="(icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)]; assert.equal(links.length, 2, p);
     for (const [, rel, u] of links) { const r = await fetch(B + u); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), rel === 'icon' ? 'image/svg+xml' : 'image/png'); }
   }
+  for (const p of ['', 'daily.html', 'play', 'guide.html', 'real.html']) {                       // 貼到 LINE 的預覽圖
+    const img = /property="og:image" content="https:\/\/mahjong\.onlte\.com([^"]+)"/.exec(await (await fetch(B + '/' + p)).text()); assert.ok(img, p);
+    const r = await fetch(B + img[1]); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg');
+  }
   // 身分
   assert.deepEqual((await call(null, '/api/me')).j, { me: null });
   for (const u of ['home', 'board', 'ledger', 'people', 'room?id=AAAAAA']) assert.equal((await call(null, '/api/' + u)).code, 401, u);
