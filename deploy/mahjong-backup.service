@@ -1,7 +1,0 @@
-[Unit]
-Description=台麻帳本每日備份（留 30 份）
-
-[Service]
-Type=oneshot
-UMask=0077
-ExecStart=/bin/sh -ec 'f=/var/lib/mahjong/ledger.jsonl; d=/root/mahjong-backup; mkdir -p $d; [ -s $f ] || exit 0; gzip -c $f > $d/.new; mv $d/.new $d/ledger-$(date +%%Y%%m%%d-%%H%%M%%S).jsonl.gz; ls -1 $d/ledger-*.gz | head -n -30 | xargs -r rm --'

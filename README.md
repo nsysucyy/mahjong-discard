@@ -44,7 +44,7 @@ node test/dev.mjs 8005
 | `MJ_BIND`、`MJ_PORT` | 要聽的位址和 port |
 | `MJ_DATA` | 帳本和房間放哪個資料夾 |
 | `MJ_ORIGIN` | 對外網址；寫入時會比對 |
-| `MJ_ALLOW` | 只接受這些 IP 連進來，用逗號隔開（通常是反向代理的位址） |
+| `MJ_ALLOW` | 只接受這些 IP 連進來，用逗號隔開（通常是反向代理的位址），預設只收本機 |
 | `SSO_ME_URL` | 問「這個人是誰」的網址 |
 
 登入不是內建的。伺服器會拿訪客的 `on4g_sso` cookie 去問 `SSO_ME_URL`，對方要回這種 JSON：
@@ -55,7 +55,7 @@ node test/dev.mjs 8005
 
 要接自己的登入服務，做一個這樣的網址就行；前端的登入連結寫死在程式裡，搜尋 `sso.onlte.com` 換掉。`username` 是認人的依據，**刪掉的帳號名稱不要再給別人用**，不然會接到前一個人的資料。
 
-`public/ads.txt` 和網頁裡的 AdSense 代碼是 mahjong.onlte.com 的，**自己架設時請拿掉或換成你的**。`deploy.sh` 和 `deploy/` 也是那個網站自己用的。
+`public/ads.txt` 和網頁裡的 AdSense 代碼是 mahjong.onlte.com 的，**自己架設時請拿掉或換成你的**。
 
 ## 怎麼算的
 
